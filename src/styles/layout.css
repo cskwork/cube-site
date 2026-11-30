@@ -23,19 +23,20 @@
   min-height: 0;
   border-radius: var(--r-screen);
   overflow: hidden;
+  /* Fallback for engines without light-dark(); html declares color-scheme: light dark. */
   background:
     radial-gradient(120% 70% at 50% 108%, #ffffff 0%, rgba(255, 255, 255, 0) 60%),
-    linear-gradient(180deg, var(--backdrop-2) 0%, var(--backdrop) 46%);
+    linear-gradient(180deg, var(--backdrop-2) 0%, var(--backdrop) var(--sweep-stop));
+  background:
+    radial-gradient(
+      120% 70% at 50% 108%,
+      light-dark(#ffffff, #3a4280) 0%,
+      light-dark(rgba(255, 255, 255, 0), rgba(58, 66, 128, 0)) 60%
+    ),
+    linear-gradient(180deg, var(--backdrop-2) 0%, var(--backdrop) var(--sweep-stop));
   box-shadow:
     inset 0 0 0 2px var(--kiosk-deep),
     inset 0 22px 36px -24px rgba(6, 10, 70, 0.45);
-}
-@media (prefers-color-scheme: dark) {
-  .viewfinder {
-    background:
-      radial-gradient(120% 70% at 50% 108%, #3a4280 0%, rgba(58, 66, 128, 0) 60%),
-      linear-gradient(180deg, var(--backdrop-2) 0%, var(--backdrop) 60%);
-  }
 }
 
 .stage-canvas {

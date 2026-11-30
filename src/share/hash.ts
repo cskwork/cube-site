@@ -160,14 +160,17 @@ export function selftest(): boolean {
 }
 
 function toBase64Url(text: string): string {
-  // Browser-only — btoa is always available. unescape+encodeURIComponent
-  // is the canonical "btoa with UTF-8 safe" trick.
-  const b64 = btoa(unescape(encodeURIComponent(text)));
-  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  // UTF-8 bytes -> binary string -> base64. btoa only accepts Latin-1 code units.
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 function fromBase64Url(b64u: string): string {
   const padded = b64u.replace(/-/g, "+").replace(/_/g, "/")
     + "=".repeat((4 - (b64u.length % 4)) % 4);
-  return decodeURIComponent(escape(atob(padded)));
+  const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+  // fatal: malformed UTF-8 throws (as decodeURIComponent did), so hashToState returns null.
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }

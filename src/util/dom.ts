@@ -9,7 +9,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   for (const [k, v] of Object.entries(attrs)) {
     if (v === null || v === undefined || v === false) continue;
     if (k === "class") node.className = String(v);
-    else if (k === "html") node.innerHTML = String(v);
     else if (k.startsWith("on") && typeof v === "string") {
       // ignore — handled by direct assignment in callers
     } else if (k === "for") node.setAttribute("for", String(v));

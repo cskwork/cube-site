@@ -16,6 +16,12 @@ img, svg, canvas { display: block; max-width: 100%; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h1, h2, p { margin: 0; }
+
+/* Hangul: break between words, never mid-syllable; long URLs still wrap. */
+h1, h2, h3, button, label, legend, nav, [role="tab"], .key, .field__label {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
 a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
 :focus-visible {
@@ -35,6 +41,9 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 }
 
 .icon { flex: none; }
+
+/* A class, not a style attribute: the CSP has no style-src 'unsafe-inline'. */
+.noscript { padding: 1rem; color: var(--on-kiosk); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

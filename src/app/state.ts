@@ -231,7 +231,7 @@ const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 /**
  * A safe CSS hex color. Colors from untrusted state reach two unsafe sinks:
  * hexToRgb() in faceTextures (string ops that throw on non-strings) and a raw
- * CSS `setAttribute("style", …)` interpolation in livePanel (CSS-injection).
+ * CSS `style.cssText` interpolation in livePanel (CSS-injection).
  * Gating them here closes both.
  */
 function isHexColor(v: unknown): v is string {

@@ -16,6 +16,7 @@
   --backdrop: #e9ebf2;
   --backdrop-2: #d6d9e7;
   --paper: #ffffff;
+  --sweep-stop: 46%; /* where the viewfinder backdrop sweep settles */
 
   /* Ink */
   --ink: #0e1330;
@@ -59,8 +60,6 @@
   --f-display: "Do Hyeon", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --t-12: 0.75rem;
-  --t-13: 0.8125rem;
   --t-14: 0.875rem;
   --t-15: 0.9375rem;
   --t-16: 1rem;
@@ -91,6 +90,7 @@
     --panel-2: #1a1f4a;
     --backdrop: #262c5c;
     --backdrop-2: #151a42;
+    --sweep-stop: 60%;
 
     --ink: #f2f3fa;
     --ink-2: #c3c7e6;

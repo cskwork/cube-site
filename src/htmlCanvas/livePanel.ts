@@ -4,7 +4,7 @@
  * the whole point of the showcase: HTML → drawElementImage → 2D canvas →
  * WebGL CanvasTexture → the rotating 3D face.
  *
- * Built with the DOM API + inline styles (the subtree lives off-screen
+ * Built with the DOM API + CSSOM inline styles (the subtree lives off-screen
  * under a <canvas layoutsubtree>, so external CSS is not relied upon).
  * Dynamic text is set via textContent to avoid HTML injection from the
  * user-supplied target URL.
@@ -17,7 +17,8 @@ const FONT = '"Pretendard Variable", "Apple SD Gothic Neo", system-ui, sans-seri
 
 function div(style: string, text?: string): HTMLDivElement {
   const d = document.createElement("div");
-  d.setAttribute("style", style);
+  // CSSOM write, not setAttribute("style"): a strict CSP (no style-src 'unsafe-inline') allows it.
+  d.style.cssText = style;
   if (text !== undefined) d.textContent = text;
   return d;
 }
@@ -42,8 +43,7 @@ export function renderLivePanel(panel: HTMLElement, s: AppState): void {
   const presetLabel = PRESETS[s.preset]?.label ?? s.preset;
 
   panel.replaceChildren();
-  panel.setAttribute(
-    "style",
+  panel.style.cssText = (
     [
       "box-sizing:border-box",
       "width:100%",
