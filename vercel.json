@@ -18,7 +18,7 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         {
           "key": "Permissions-Policy",
-          "value": "accelerometer=*, autoplay=*, camera=*, clipboard-read=*, clipboard-write=*, encrypted-media=*, fullscreen=*, gyroscope=*, microphone=*, picture-in-picture=*, web-share=*, geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), magnetometer=(), midi=(), display-capture=(), browsing-topics=()"
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), magnetometer=(), midi=(), display-capture=(), browsing-topics=()"
         }
       ]
     },

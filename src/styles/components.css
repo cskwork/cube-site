@@ -175,7 +175,15 @@
   color: var(--on-kiosk-2);
   white-space: nowrap;
 }
-.status-chip a { color: var(--on-kiosk); }
+.status-chip a {
+  color: var(--on-kiosk);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+}
 .status-chip__dot {
   width: 8px;
   height: 8px;
