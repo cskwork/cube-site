@@ -23,12 +23,19 @@ export interface LiveFaceController {
   dispose(): void;
 }
 
-export function createLiveFaceController(store: Store, scene: SceneHandles): LiveFaceController {
+/** `isShown` is false while the visitor decorates, so the painted face and its stickers are visible. */
+export function createLiveFaceController(
+  store: Store,
+  scene: Pick<SceneHandles, "setLiveFaceTexture">,
+  isShown: () => boolean,
+  onUnavailable: () => void
+): LiveFaceController {
   let source: HtmlCanvasSource | null = null;
   let texture: THREE.CanvasTexture | null = null;
   let timer: number | undefined;
   let lastLiveFace = -1;
   let active = false;
+  let painted = false;
 
   function startClock(): void {
     stopClock();
@@ -51,6 +58,7 @@ export function createLiveFaceController(store: Store, scene: SceneHandles): Liv
     if (texture) { texture.dispose(); texture = null; }
     if (source) { source.dispose(); source = null; }
     active = false;
+    painted = false;
     lastLiveFace = -1;
   }
 
@@ -60,16 +68,22 @@ export function createLiveFaceController(store: Store, scene: SceneHandles): Liv
         width: PANEL_PX,
         height: PANEL_PX,
         dpr: 1,
-        onPaint: () => { if (texture) texture.needsUpdate = true; }
+        onPaint: () => {
+          if (!texture) return;
+          texture.needsUpdate = true;
+          // Swapped in on the first real paint, so the face is never an empty black square.
+          if (!painted) { painted = true; scene.setLiveFaceTexture(texture); }
+        },
+        onFail: () => { teardown(); onUnavailable(); }
       });
       if (!src) return; // unsupported — stay torn down
+      if (detectMode() !== "native") { src.dispose(); return; } // refused the very first paint
       source = src;
       renderLivePanel(src.panel, s);
       const tex = new THREE.CanvasTexture(src.canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       texture = tex;
-      scene.setLiveFaceTexture(tex);
       src.repaint();
       startClock();
       active = true;
@@ -82,13 +96,13 @@ export function createLiveFaceController(store: Store, scene: SceneHandles): Liv
 
   function reconcile(): void {
     const s = store.get();
-    const want = s.liveMode === "html-canvas" && detectMode() === "native";
+    const want = s.liveMode === "html-canvas" && detectMode() === "native" && isShown();
     if (want && !active) { setup(s); return; }
     if (!want && active) { teardown(); return; }
     if (want && active && source && texture) {
       try {
         if (s.liveFace !== lastLiveFace) {
-          scene.setLiveFaceTexture(texture); // re-apply to the newly-selected live face
+          if (painted) scene.setLiveFaceTexture(texture); // re-apply to the newly-selected live face
           lastLiveFace = s.liveFace;
         }
         renderLivePanel(source.panel, s);

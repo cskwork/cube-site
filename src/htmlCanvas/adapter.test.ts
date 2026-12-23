@@ -11,7 +11,7 @@ import {
  * drawElementImage API, so we patch getContext to return a stub that
  * records the calls the adapter makes.
  */
-function patchContext(withApi: boolean): { drawCalls: number } {
+function patchContext(withApi: boolean, refuses = false): { drawCalls: number } {
   const state = { drawCalls: 0 };
   const stub: Record<string, unknown> = {
     setTransform: () => {},
@@ -21,6 +21,7 @@ function patchContext(withApi: boolean): { drawCalls: number } {
   if (withApi) {
     stub.drawElementImage = () => {
       state.drawCalls++;
+      if (refuses) throw new TypeError("not drawable");
       return {} as DOMMatrix;
     };
   }
@@ -55,6 +56,8 @@ describe("htmlCanvasAdapter", () => {
     const src = createHtmlCanvasSource({ width: 256, height: 128, dpr: 2 });
     expect(src).not.toBeNull();
     expect(src!.canvas.hasAttribute("layoutsubtree")).toBe(true);
+    expect(src!.canvas.getAttribute("content")).toBe("drawable");
+    expect(src!.panel.hasAttribute("drawable")).toBe(true);
     expect(src!.panel.parentElement).toBe(src!.canvas); // direct child per spec
     expect(src!.canvas.width).toBe(512);  // 256 * dpr 2
     expect(src!.canvas.height).toBe(256); // 128 * dpr 2
@@ -71,6 +74,16 @@ describe("htmlCanvasAdapter", () => {
     expect(painted).toBeGreaterThan(0);
     src!.repaint();
     expect(painted).toBeGreaterThan(1);
+    src!.dispose();
+  });
+
+  it("reports a browser that has the method but refuses to paint, and stops offering it", () => {
+    const calls = patchContext(true, true);
+    let failed = 0;
+    const src = createHtmlCanvasSource({ width: 64, height: 64, onFail: () => { failed++; } });
+    expect(failed).toBe(1);
+    expect(calls.drawCalls).toBe(1);
+    expect(detectMode()).toBe("fallback");
     src!.dispose();
   });
 

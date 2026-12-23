@@ -20,7 +20,7 @@ let lastPrint: { url: string; blob: Blob; name: string } | null = null;
 
 export function createPrintSection(store: Store, deps: PrintDeps): HTMLElement {
   const tray = el("div", { class: "print-tray", "aria-live": "polite" });
-  const printBtn = el("button", { type: "button", class: "key key--lemon key--wide" }, [
+  const printBtn = el("button", { type: "button", class: "key key--ink key--wide" }, [
     icon("print", 18), el("span", {}, ["네컷 출력"])
   ]) as HTMLButtonElement;
   const actions = el("div", { class: "row print-actions" });

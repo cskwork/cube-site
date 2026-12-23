@@ -36,7 +36,7 @@ export function stateToHash(s: AppState): string {
 }
 
 export function hashToState(hash: string): AppState | null {
-  if (!hash.startsWith(HASH_PREFIX)) return null;
+  if (!isCubeHash(hash)) return null;
   try {
     const json = fromBase64Url(hash.slice(HASH_PREFIX.length));
     const parsed = JSON.parse(json) as ShortState | AppState;
@@ -131,9 +131,21 @@ function round(v: number, factor: number): number {
   return Math.round(v * factor) / factor;
 }
 
-export function readFromLocationHash(): AppState | null {
-  if (typeof location === "undefined" || !location.hash) return null;
-  return hashToState(location.hash);
+/** True for any `#cube=` link, readable or not; lets the app report a damaged one. */
+export function isCubeHash(hash: string): boolean {
+  return hash.startsWith(HASH_PREFIX);
+}
+
+/**
+ * Two states with the same key are the same cube to a person: same site and
+ * same decoration. Which face is selected and sticker ids do not count.
+ */
+export function designKey(s: AppState): string {
+  return JSON.stringify(toShort({
+    ...s,
+    selectedFace: 0,
+    faces: s.faces.map((f) => ({ ...f, stickers: f.stickers.map((st) => ({ ...st, id: "" })) }))
+  }));
 }
 
 export function writeToLocationHash(s: AppState): void {
@@ -150,13 +162,6 @@ export function buildShareUrl(s: AppState): string {
   const url = new URL(location.href);
   url.hash = stateToHash(s).slice(1); // URL stores hash without leading #
   return url.toString();
-}
-
-/** Used in tests/dev to confirm encode/decode roundtrips. */
-export function selftest(): boolean {
-  const s = defaultState();
-  const out = hashToState(stateToHash(s));
-  return !!out && out.preset === s.preset && out.faces.length === 6;
 }
 
 function toBase64Url(text: string): string {

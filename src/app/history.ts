@@ -65,6 +65,24 @@ export class History {
     this.lastEditAt = -Infinity;
   }
 
+  /**
+   * Swaps in another cube as one undo step. The returned function brings the
+   * replaced cube back, even when the visitor has edited since.
+   */
+  replace(next: AppState): () => void {
+    const before = this.store.get();
+    this.checkpoint();
+    this.store.set(next);
+    this.checkpoint();
+    const after = this.store.get();
+    return () => {
+      if (!isMeaningfulChange(after, this.store.get())) { this.undo(); return; }
+      this.checkpoint();
+      this.store.set(before);
+      this.checkpoint();
+    };
+  }
+
   undo(): boolean {
     const prev = this.past.pop();
     if (!prev) return false;

@@ -66,6 +66,8 @@ export interface CreateSourceOptions {
   dpr?: number;
   /** Called after each successful drawElementImage paint. */
   onPaint?: () => void;
+  /** Called once if the browser offers the API but refuses to paint. */
+  onFail?: () => void;
 }
 
 export interface HtmlCanvasSource {
@@ -85,7 +87,8 @@ export interface HtmlCanvasSource {
  * unavailable so callers can fall back without try/catch.
  *
  * Spec notes honored here:
- *   - canvas carries the `layoutsubtree` attribute
+ *   - canvas carries the `layoutsubtree` attribute, and `content="drawable"`
+ *     plus a `drawable` child, which later Chromium versions require instead
  *   - the drawn element is a DIRECT child of the canvas
  *   - the canvas is NOT display:none (that would strip the child's boxes);
  *     it is positioned off-screen and made transparent instead
@@ -98,6 +101,8 @@ export function createHtmlCanvasSource(opts: CreateSourceOptions): HtmlCanvasSou
 
   const canvas = document.createElement("canvas") as CanvasMaybePaint;
   canvas.setAttribute("layoutsubtree", "");
+  // Newer Chromium (seen in 158) renamed the opt-in; unknown attributes are ignored elsewhere.
+  canvas.setAttribute("content", "drawable");
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
   Object.assign(canvas.style, {
@@ -106,12 +111,14 @@ export function createHtmlCanvasSource(opts: CreateSourceOptions): HtmlCanvasSou
     top: "0px",
     width: `${width}px`,
     height: `${height}px`,
+    maxWidth: "none", // the page-wide canvas rule would squeeze it on phones
     opacity: "0",
     pointerEvents: "none",
     zIndex: "-1"
   } satisfies Partial<CSSStyleDeclaration>);
 
   const panel = document.createElement("div");
+  panel.setAttribute("drawable", "");
   panel.style.width = `${width}px`;
   panel.style.height = `${height}px`;
   canvas.appendChild(panel); // MUST be a direct child of the canvas
@@ -125,10 +132,14 @@ export function createHtmlCanvasSource(opts: CreateSourceOptions): HtmlCanvasSou
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // map CSS px → device px
       ctx.clearRect(0, 0, width, height);
       ctx.drawElementImage(panel, 0, 0);
-      opts.onPaint?.();
     } catch (e) {
-      console.warn("[htmlCanvas] drawElementImage failed; live-canvas paint skipped.", e);
+      console.warn("[htmlCanvas] drawElementImage failed; using the regular site view.", e);
+      _cachedMode = "fallback"; // the method exists but does not work here
+      canvas.onpaint = null;
+      opts.onFail?.();
+      return;
     }
+    opts.onPaint?.();
   }
 
   canvas.onpaint = () => paint();

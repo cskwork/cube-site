@@ -17,7 +17,7 @@ web
 
 ## Product Purpose
 
-Cube Site puts a real, interactive website on one face of a 3D cube. Visitors decorate the other five faces (theme presets, colour, glow, corner radius, 24 emoji stickers, per-face text imprint) and share the whole result, site URL included, through a single URL hash. Success means a visitor sees the cube, uses the site inside it, decorates it, and shares a link that reopens the identical cube.
+Cube Site puts a real, interactive website on one face of a 3D cube. Visitors decorate the other five faces (theme presets, colour, glow, corner radius, 24 emoji stickers they can drag, resize and tilt, per-face text imprint), keep cubes on a shelf in their browser, and share the whole result, site URL included, through a single URL hash. Success means a visitor sees the cube, uses the site inside it, decorates it, and shares a link that reopens the identical cube.
 
 ## Positioning
 
@@ -25,7 +25,7 @@ A live site you can click, scroll and type into, wrapped as a decoratable 3D obj
 
 ## Operating Context
 
-- Pure static site: Vite + TypeScript + Three.js, no backend, no accounts. State lives in `localStorage` and the URL hash.
+- Pure static site: Vite + TypeScript + Three.js, no backend, no accounts. State lives in `localStorage` (current cube and 보관함) and the URL hash.
 - The live face is a 2D `<iframe>` overlaid on the WebGL face while that face points at the camera. Sites that send `X-Frame-Options: DENY` or `frame-ancestors` load blank; the "스타일 카드" (style card) mode covers that case.
 - Deployed to Vercel (`html-in-canvas-edu-app.vercel.app`) and GitHub Pages from `cskwork/cube-site`.
 
@@ -45,13 +45,13 @@ A live site you can click, scroll and type into, wrapped as a decoratable 3D obj
 ## Evidence on Hand
 
 - No testimonials, usage numbers or press. Do not invent any.
-- The default target is `https://example.com` (set with `TARGET_URL`).
+- The default target is the Korean Wikipedia article on the Rubik's Cube (set with `TARGET_URL`). It allows framing; the project is not affiliated with it.
 
 ## Product Principles
 
 1. The cube is the product. It should be visible and legible as a 3D object at first glance, not hidden behind the site it carries.
 2. The site inside must stay fully usable: clicks, scrolls and typing work on the live face.
-3. Nothing a visitor makes should be lost by accident. Decorations persist, and destructive actions can be undone.
+3. Nothing a visitor makes should be lost by accident. Decorations persist, destructive actions can be undone, and a received link never replaces the visitor's own cube without keeping it.
 4. Be honest about browser capability: gate features, explain why, never fake them.
 5. Everything is reachable without a mouse drag: keyboard and touch have equal paths.
 
