@@ -9,6 +9,7 @@
 
 import type { AppState } from "../app/state";
 import { frontOf, orbit, overviewOf, type Vec3 } from "../dice/views";
+import { hostOf } from "../util/url";
 
 export const STRIP = {
   width: 600,
@@ -29,7 +30,7 @@ export function stripLayout(): FrameRect[] {
 }
 
 /** The four angles of the strip: the live face, both shoulders, and from above. */
-export function stripAngles(liveFace: number, distance = 3.9): Vec3[] {
+export function stripAngles(liveFace: number, distance = 3.75): Vec3[] {
   const over = overviewOf(liveFace, distance * 0.8);
   return [
     frontOf(liveFace, distance * 1.05),
@@ -47,14 +48,6 @@ export function stripFileName(d: Date): string {
 export function stampText(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-export function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "") || url;
-  } catch {
-    return url;
-  }
 }
 
 const INK = "#0e1330";
@@ -96,6 +89,7 @@ export async function composeStrip(state: AppState, capture: CaptureFn, now = ne
     ctx.save();
     roundRect(ctx, f.x, f.y, f.w, f.h, 14);
     ctx.clip();
+    paintFloorShadow(ctx, f);
     if (shots[i]) ctx.drawImage(shots[i], f.x, f.y, f.w, f.h);
     ctx.restore();
     ctx.lineWidth = 3;
@@ -121,6 +115,18 @@ export async function composeStrip(state: AppState, capture: CaptureFn, now = ne
   ctx.textAlign = "left";
 
   return c;
+}
+
+function paintFloorShadow(ctx: CanvasRenderingContext2D, f: FrameRect): void {
+  ctx.save();
+  ctx.translate(f.x + f.w / 2, f.y + f.h * 0.93);
+  ctx.scale(1, 0.12);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, f.w * 0.3);
+  g.addColorStop(0, "rgba(6,10,70,0.3)");
+  g.addColorStop(1, "rgba(6,10,70,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(-f.w / 2, -f.w / 2, f.w, f.w);
+  ctx.restore();
 }
 
 export function canvasToBlob(c: HTMLCanvasElement): Promise<Blob> {

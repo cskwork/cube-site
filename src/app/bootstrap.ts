@@ -1,185 +1,243 @@
 /**
- * App bootstrap — wires state, scene, and the tools panel.
- *
- * Two regions fill the screen: the 3D cube stage (with an interactive
- * <iframe> overlaid on the live face) and the decoration tools panel.
- * No header, no hero, no footer, no separate enter button — the cube
- * IS the site, the iframe IS the entry surface.
+ * Wires the app together: state, history, shelf, scene and the two screen
+ * regions (viewfinder and control screen). Rules live in the modules it calls.
  */
 
-import {
-  defaultState, loadFromStorage, saveToStorage,
-  Store, type FaceId, type AppState
-} from "./state";
-import { readFromLocationHash, writeToLocationHash } from "../share/hash";
-import { createFaceTextures, repaintFace, repaintLiveFace } from "../dice/faceTextures";
+import { createFaceTextures, repaintFace } from "../dice/faceTextures";
 import { createScene } from "../dice/scene";
-import { el, on, debounce } from "../util/dom";
-import { createTools } from "../ui/tools";
 import { detectMode } from "../htmlCanvas/adapter";
-import { History } from "./history";
-import { createStageChrome } from "../ui/stage";
 import { createLiveFaceController } from "../htmlCanvas/liveFace";
+import { hashToState, isCubeHash, stateToHash, writeToLocationHash } from "../share/hash";
+import { forgetUnsavedLink, rememberUnsavedLink, restoreUnsavedLink } from "../share/unsavedLink";
+import { attachCubeInput } from "../ui/cubeInput";
+import { openCube } from "../ui/shelfPanel";
+import { createStageChrome } from "../ui/stage";
+import type { StageNote } from "../ui/stageNote";
+import { toast } from "../ui/toast";
+import { createTools } from "../ui/tools";
+import { debounce, el, on } from "../util/dom";
+import { resolveArrival } from "./arrival";
+import { History } from "./history";
+import { OwnCube, type Displaced } from "./ownCube";
+import { revealAfter } from "./reveal";
+import { Selection } from "./selection";
+import { Shelf, SHELF_KEY } from "./shelf";
+import { defaultState, loadFromStorage, saveToStorage, Store, type AppState, type FaceId } from "./state";
+import { StickerEditor } from "./stickerEditor";
+import { ViewController } from "./viewController";
+
+const COACH_KEY = "cube-site.coach.v1";
+const SAVE_DELAY_MS = 240;
+const BROKEN_LINK_MESSAGE = "링크가 잘렸거나 망가져서 열지 못했어요. 링크 전체를 다시 복사해 주세요.";
 
 export function bootstrap(root: HTMLElement): void {
-  const initial = readFromLocationHash() ?? loadFromStorage() ?? defaultState();
-  const store = new Store(initial);
+  const shelf = new Shelf(safeLocalStorage());
+  restoreUnsavedLink();
+  const arrival = resolveArrival(readLink(), loadFromStorage());
+  const own = new OwnCube(shelf);
+  const displaced = own.displace(arrival.displaced);
 
-  const shell = el("div", { class: "app-shell" });
+  const store = new Store(arrival.state);
+  const history = new History(store);
+  const selection = new Selection();
+  const stickers = new StickerEditor(store, selection, history);
+
+  // ---------- stage ----------
+  const viewfinder = el("div", { class: "viewfinder" });
+  const stage = el("section", { class: "app-stage", "aria-label": "3D 사이트 큐브" }, [viewfinder]);
+  const shell = el("div", { class: "app-shell" }, [stage]);
   root.appendChild(shell);
 
-  const asset = (p: string) => `${import.meta.env.BASE_URL}${p}`;
-  const chrome = createStageChrome(store, { coachArt: asset("img/coach.webp") });
-  const viewfinder = el("div", { class: "viewfinder" });
-  const stage = el("section", { class: "app-stage", "aria-label": "3D 사이트 큐브" }, [
-    chrome.bar, viewfinder, chrome.keys
-  ]);
-  shell.appendChild(stage);
-
   const faces = createFaceTextures();
-  const scene = createScene(viewfinder, faces, initial.liveFace, initial.targetUrl);
+  const scene = createScene(viewfinder, faces, store.get());
+  const view = new ViewController(scene);
+  const chrome = createStageChrome({ store, selection, stickers, view, scene, viewfinder });
+  stage.prepend(chrome.bar);
+  stage.append(chrome.keys);
+  const input = attachCubeInput({ scene, container: viewfinder, store, history, stickers, view });
 
-  // Experimental HTML-in-Canvas live face (drawElementImage → CanvasTexture).
-  // Opt-in + capability-gated; controller is a no-op on unsupported browsers.
-  const liveCanvas = createLiveFaceController(store, scene);
-
-  // Show the real iframe for "iframe" mode, and also as the graceful fallback
-  // when "html-canvas" is requested but the browser can't run it.
-  const wantIframe = (s: AppState): boolean =>
-    s.liveMode === "iframe" ||
-    (s.liveMode === "html-canvas" && detectMode() !== "native");
-
-  scene.setIframeVisible(wantIframe(initial));
-  liveCanvas.reconcile();
-
-  chrome.attach(scene, viewfinder);
-
-  // First look: start on the shoulder so the cube reads as a cube, then turn
-  // to face the site. Reduced-motion users land on the front view directly.
-  scene.setView("overview", { animate: false });
-  window.setTimeout(() => scene.setView("front", { durationMs: 900 }), 700);
-
-  const history = new History(store);
-  const tools = createTools(store, {
-    history,
-    print: { capture: scene.captureViews, emptyArt: asset("img/print-empty.webp") }
+  // Experimental HTML-in-Canvas live face; a no-op on unsupported browsers.
+  const liveCanvas = createLiveFaceController(store, scene, () => view.showingSite(), () => {
+    syncLiveFace();
+    toast("이 브라우저에서는 HTML-in-Canvas가 그려지지 않아 실제 사이트로 보여 드려요.", "warn");
   });
-  shell.appendChild(tools.root);
+  function syncLiveFace(): void {
+    const { liveMode } = store.get();
+    // The iframe is also the fallback when HTML-in-Canvas is asked for but missing.
+    const usesIframe = liveMode === "iframe" || (liveMode === "html-canvas" && detectMode() !== "native");
+    scene.setIframeVisible(usesIframe && view.showingSite());
+    liveCanvas.reconcile();
+  }
+  view.subscribe(syncLiveFace);
+  view.subscribe(() => { if (view.showingSite()) selection.set(null); });
 
-  // Undo / redo shortcuts. Text fields keep their native undo.
+  // ---------- control screen ----------
+  const asset = (path: string): string => `${import.meta.env.BASE_URL}${path}`;
+  const capture: typeof scene.captureViews = (...args) => {
+    selection.set(null); // the edit outline must not end up in the photo
+    return scene.captureViews(...args);
+  };
+  shell.append(createTools(store, {
+    selection, stickers, shelf, history,
+    showFace: (face) => view.showFace(face),
+    print: { capture, emptyArt: asset("img/print-empty.webp") }
+  }).root);
+
+  // ---------- painting ----------
+  let painted: { state: AppState; selected: string | null } | null = null;
+  function paint(): void {
+    const now = { state: store.get(), selected: selection.get() };
+    faces.forEach((ft) => {
+      if (needsPaint(painted, now, ft.faceId)) repaintFace(ft, now.state, now.selected);
+    });
+    painted = now;
+  }
+  paint();
+  selection.subscribe(paint);
+
+  // ---------- reacting to edits ----------
+  function saveCube(cube: AppState): void {
+    if (own.maySave(cube)) saveToStorage(cube);
+  }
+  const saveSoon = debounce(save, SAVE_DELAY_MS);
+  let unsaved = false;
+  function save(): void {
+    if (!unsaved) return;
+    unsaved = false;
+    saveCube(store.get());
+    writeToLocationHash(store.get());
+  }
+  function saveBeforeLeaving(): void {
+    if (unsaved) rememberUnsavedLink(location.hash, stateToHash(store.get()));
+    save();
+  }
+
+  let last = store.get();
+  store.subscribe((s) => {
+    const prev = last;
+    last = s;
+    if (s.targetUrl !== prev.targetUrl) scene.setTargetUrl(s.targetUrl);
+    if (s.liveFace !== prev.liveFace) scene.setLiveFace(s.liveFace);
+    scene.setCornerRadius(s.radius);
+    paint();
+    if (!input.holdingSticker()) view.reveal(revealAfter(prev, s));
+    syncLiveFace();
+    unsaved = true;
+    saveSoon();
+  });
+  // Leaving within the save delay must not lose the last edit.
+  on(window, "pagehide", saveBeforeLeaving);
+  on(document, "visibilitychange", () => {
+    if (document.hidden) saveBeforeLeaving();
+    else forgetUnsavedLink();
+  });
+
   on(document, "keydown", (ev) => {
     const e = ev as KeyboardEvent;
-    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-    const t = e.target as HTMLElement | null;
-    if (t && (t.isContentEditable || (t.tagName === "INPUT" && !["range", "color", "button"].includes((t as HTMLInputElement).type)) || t.tagName === "TEXTAREA")) return;
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || isTextField(e.target)) return;
     const k = e.key.toLowerCase();
     if (k === "z" && !e.shiftKey) { if (history.undo()) e.preventDefault(); }
     else if ((k === "z" && e.shiftKey) || k === "y") { if (history.redo()) e.preventDefault(); }
   });
 
-  // ---------- repaint pipeline ----------
-  // Every face (including the live one) gets its decoration painted onto
-  // the WebGL face. The iframe overlays the live face when liveMode is
-  // "iframe"; in "card" mode the WebGL face shows through.
-  let lastState = store.get();
-  function repaintAll(force = false): void {
-    const s = store.get();
-    const themeDelta = themeChanged(lastState, s);
-    const urlDelta = s.targetUrl !== lastState.targetUrl; // live card shows the URL
-    for (let i = 0 as FaceId; i < 6; i = (i + 1) as FaceId) {
-      const isLive = i === s.liveFace;
-      const changed = force || lastState.faces[i] !== s.faces[i] || themeDelta || (isLive && urlDelta);
-      if (!changed) continue;
-      if (isLive) repaintLiveFace(faces[i], s, s.faces[i]);
-      else repaintFace(faces[i], s, s.faces[i], false);
-    }
-    lastState = s;
+  // ---------- links and other tabs ----------
+  // A cube link pasted into the open tab changes only the hash; nothing reloads.
+  on(window, "hashchange", () => {
+    if (!isCubeHash(location.hash)) return;
+    if (readLink() === null) { toast(BROKEN_LINK_MESSAGE, "warn"); return; }
+    const next = resolveArrival(readLink(), store.get());
+    if (!next.received) return;
+    if (unsaved) saveCube(store.get()); // an edit made just before the link still belongs to the old cube
+    const replaced = own.displace(next.displaced);
+    history.checkpoint();
+    store.set(next.state);
+    announceArrival(chrome.note, { store, history }, replaced);
+  });
+  on(window, "storage", (ev) => {
+    if ((ev as StorageEvent).key === SHELF_KEY) shelf.reload();
+  });
+
+  // ---------- opening ----------
+  // Start on the shoulder so the cube reads as a cube, then turn to the site.
+  syncLiveFace();
+  scene.setView("overview", { animate: false });
+  view.showSite({ durationMs: 1100 });
+
+  saveCube(store.get());
+  if (isCubeHash(location.hash) && readLink() === null) {
+    toast(BROKEN_LINK_MESSAGE, "warn");
   }
-  repaintAll(true);
-
-  // ---------- runtime field syncing ----------
-  store.subscribe(() => {
-    const s = store.get();
-    if (s.targetUrl !== lastState.targetUrl) scene.setTargetUrl(s.targetUrl);
-    if (s.liveMode !== lastState.liveMode) scene.setIframeVisible(wantIframe(s));
-    if (s.liveFace !== lastState.liveFace) { scene.setLiveFace(s.liveFace); scene.setView("front"); }
-    repaintAll();
-    liveCanvas.reconcile();
-    persist();
-  });
-
-  const persist = debounce(() => {
-    const s = store.get();
-    saveToStorage(s);
-    writeToLocationHash(s);
-  }, 240);
-
-  // ---------- pointer routing on the WebGL canvas ----------
-  // Click (no-drag) on the cube anywhere → select that face for decoration.
-  // Iframe interactions never get here — the iframe captures its own events.
-  let downX = 0;
-  let downY = 0;
-  let downHit: { faceId: number; u: number; v: number } | null = null;
-  on(scene.renderer.domElement, "pointerdown", (ev) => {
-    const e = ev as PointerEvent;
-    downX = e.clientX; downY = e.clientY;
-    downHit = scene.pickFace(e.clientX, e.clientY);
-  });
-  on(scene.renderer.domElement, "pointerup", (ev) => {
-    const e = ev as PointerEvent;
-    const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
-    if (moved > 6) { downHit = null; return; }
-    const hit = downHit ?? scene.pickFace(e.clientX, e.clientY);
-    downHit = null;
-    if (!hit) return;
-    store.update((st) => ({ ...st, selectedFace: hit.faceId as FaceId }));
-  });
-
-  // Cursor: grab over cube empty space, default elsewhere.
-  on(scene.renderer.domElement, "pointermove", (ev) => {
-    const e = ev as PointerEvent;
-    const hit = scene.pickFace(e.clientX, e.clientY);
-    scene.renderer.domElement.style.cursor = hit ? "grab" : "";
-  });
-
-  // Right-click → drop a ✨ sticker at hit point.
-  on(scene.renderer.domElement, "contextmenu", (ev) => {
-    const e = ev as MouseEvent;
-    e.preventDefault();
-    const hit = scene.pickFace(e.clientX, e.clientY);
-    if (!hit) return;
-    store.update((st) => {
-      const fid = hit.faceId as FaceId;
-      const fs = st.faces.slice();
-      const f = { ...fs[fid] };
-      f.stickers = f.stickers.concat({
-        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-        glyph: "✨",
-        u: hit.u, v: hit.v,
-        scale: 1, rotation: 0
-      });
-      fs[fid] = f;
-      return { ...st, faces: fs, selectedFace: fid };
-    });
-  });
-
-  // Persist once at boot in case the hash differed from storage.
-  saveToStorage(store.get());
-
-  on(document, "visibilitychange", () => {
-    scene.setIdleSpin(!document.hidden);
-  });
+  if (arrival.received) announceArrival(chrome.note, { store, history }, displaced);
+  else showCoach(chrome.note, scene.onOrbitStart, asset("img/coach.webp"));
 }
 
-function themeChanged(a: AppState, b: AppState): boolean {
-  return (
-    a.preset !== b.preset ||
-    a.hue !== b.hue ||
-    a.glow !== b.glow ||
-    a.radius !== b.radius ||
-    a.accent !== b.accent ||
-    a.fontFamily !== b.fontFamily ||
-    a.liveFace !== b.liveFace ||
-    a.liveMode !== b.liveMode
-  );
+function readLink(): AppState | null {
+  return hashToState(location.hash);
+}
+
+function announceArrival(note: StageNote, app: { store: Store; history: History }, displaced: Displaced | null): void {
+  note.show(displaced
+    ? {
+        kind: "link",
+        strong: "링크로 받은 큐브예요.",
+        text: displaced.kept
+          ? "꾸미던 내 큐브는 보관함에 있어요."
+          : "저장 공간이 부족해서 꾸미던 내 큐브를 보관함에 넣지 못했어요. 내 큐브로 돌아가서 공유 링크를 복사해 두세요.",
+        actions: [{
+          label: "내 큐브로 돌아가기",
+          // An unshelved cube gets no undo button: one tap would save the received cube over it.
+          run: () => openCube(displaced.kept ? app : { store: app.store }, displaced.cube, "내 큐브로 돌아왔어요.")
+        }]
+      }
+    : {
+        kind: "link",
+        strong: "링크로 받은 큐브예요.",
+        text: "이어서 꾸며도 받은 링크는 그대로예요.",
+        actions: [{ label: "내 큐브 새로 만들기", run: () => openCube(app, defaultState(), "새 큐브를 꺼냈어요.") }]
+      });
+}
+
+function showCoach(note: StageNote, onOrbitStart: (fn: () => void) => void, art: string): void {
+  const storage = safeLocalStorage();
+  if (storage?.getItem(COACH_KEY) === "1") return;
+  let open = true;
+  note.show({
+    kind: "tip",
+    strong: "빈 곳을 드래그하면 큐브가 돌아가요.",
+    text: "사이트 면은 진짜 웹페이지라 바로 눌러 볼 수 있어요.",
+    art,
+    onClose: () => {
+      open = false;
+      try { storage?.setItem(COACH_KEY, "1"); } catch { /* quota: the tip shows again next time */ }
+    }
+  });
+  onOrbitStart(() => { if (open) note.close(); });
+}
+
+function needsPaint(
+  before: { state: AppState; selected: string | null } | null,
+  now: { state: AppState; selected: string | null },
+  faceId: FaceId
+): boolean {
+  if (!before) return true;
+  const a = before.state;
+  const b = now.state;
+  if (a.faces[faceId] !== b.faces[faceId]) return true;
+  if ((["preset", "hue", "glow", "radius", "accent"] as const).some((k) => a[k] !== b[k])) return true;
+  if (before.selected !== now.selected) {
+    if (a.faces[faceId].stickers.some((st) => st.id === before.selected || st.id === now.selected)) return true;
+  }
+  const wasLive = a.liveFace === faceId;
+  const isLive = b.liveFace === faceId;
+  return (wasLive || isLive) && (wasLive !== isLive || a.liveMode !== b.liveMode || a.targetUrl !== b.targetUrl);
+}
+
+function isTextField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
+  return target instanceof HTMLInputElement && !["range", "color", "button"].includes(target.type);
+}
+
+function safeLocalStorage(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
 }

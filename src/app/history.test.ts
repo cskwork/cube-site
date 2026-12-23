@@ -87,4 +87,20 @@ describe("app/history", () => {
     }
     expect(history.undoDepth).toBe(3);
   });
+
+  it("brings a replaced cube back even after a later edit", () => {
+    const { store, history } = setup();
+    store.update((s) => applyPreset(s, "y2k"));
+    const restore = history.replace(applyPreset(defaultState(), "pastel"));
+    restore();
+    expect(store.get().preset).toBe("y2k");
+    expect(history.canRedo).toBe(true); // nothing changed since, so it is a plain undo
+
+    const again = history.replace(applyPreset(defaultState(), "pastel"));
+    store.update((s) => ({ ...s, hue: 12 }));
+    again();
+    expect(store.get().preset).toBe("y2k");
+    history.undo();
+    expect(store.get().hue).toBe(12); // the later edit is still one undo away
+  });
 });

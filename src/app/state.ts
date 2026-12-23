@@ -50,7 +50,7 @@ export interface AppState {
   liveFace: FaceId;
   selectedFace: FaceId;
   faces: FaceState[]; // length 6
-  /** Site rendered inside the cube's live face. Runtime-editable in the 공유 tab. */
+  /** Site rendered inside the cube's live face. Runtime-editable in the address strip. */
   targetUrl: string;
   /** Live-face source: real <iframe>, or styled fallback card. */
   liveMode: LiveMode;
@@ -117,6 +117,25 @@ export const PRESETS: Record<PresetId, Pick<AppState, "accent" | "hue" | "glow" 
   }
 };
 
+/** Value ranges, shared by the controls that edit a field and by validate(). */
+export const LIMITS = {
+  hue: [0, 360],
+  glow: [0, 1],
+  radius: [8, 40],
+  imprintSize: [8, 200],
+  stickerScale: [0.4, 2.5]
+} as const satisfies Record<string, readonly [number, number]>;
+
+/** Imprint length offered by the text field; longer imported text is cut here too. */
+export const IMPRINT_MAX_CHARS = 20;
+/** Far above what a share link can carry; stops a crafted state from stalling the painter. */
+const STICKERS_PER_FACE_MAX = 200;
+const GLYPH_MAX_UNITS = 32;
+
+export function clamp(v: number, [min, max]: readonly [number, number]): number {
+  return Math.min(max, Math.max(min, v));
+}
+
 export function defaultState(): AppState {
   const p = PRESETS.holo;
   return {
@@ -136,11 +155,14 @@ export function defaultState(): AppState {
 }
 
 function defaultTargetUrl(): string {
-  try {
-    return (typeof __TARGET_SITE__ !== "undefined") ? __TARGET_SITE__.url : "https://example.com";
-  } catch {
-    return "https://example.com";
-  }
+  return typeof __TARGET_SITE__ !== "undefined" ? __TARGET_SITE__.url : "https://example.com";
+}
+
+/** Copy of the state with one face replaced; every per-face edit goes through here. */
+export function updateFace(s: AppState, faceId: FaceId, edit: (f: FaceState) => FaceState): AppState {
+  const next = edit(s.faces[faceId]);
+  if (next === s.faces[faceId]) return s;
+  return { ...s, faces: s.faces.map((f, i) => (i === faceId ? next : f)) };
 }
 
 /** Apply a preset to state without losing user stickers/imprints. */
@@ -185,6 +207,17 @@ export class Store {
   }
 }
 
+/** Runs `fn` when one value read from the state changes. */
+export function onChange<T>(store: Store, read: (s: AppState) => T, fn: (value: T) => void): void {
+  let last = read(store.get());
+  store.subscribe((s) => {
+    const value = read(s);
+    if (value === last) return;
+    last = value;
+    fn(value);
+  });
+}
+
 const LS_KEY = "ipgyeong-cube.state.v1";
 
 export function loadFromStorage(): AppState | null {
@@ -204,10 +237,6 @@ export function saveToStorage(s: AppState): void {
   } catch {
     /* quota / private mode — ignore */
   }
-}
-
-export function clearStorage(): void {
-  try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
 }
 
 /** Coerce any value into a valid FaceId (0..5); fall back to `def`. */
@@ -238,6 +267,20 @@ function isHexColor(v: unknown): v is string {
   return typeof v === "string" && HEX_COLOR.test(v);
 }
 
+function isPresetId(v: unknown): v is PresetId {
+  return typeof v === "string" && Object.hasOwn(PRESETS, v);
+}
+
+/** A finite number inside the range, or the fallback when it is not a number at all. */
+function toNumber(v: unknown, range: readonly [number, number], fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) ? clamp(v, range) : fallback;
+}
+
+/** Only ever assigned to `ctx.font`, which ignores invalid values; a length cap is enough. */
+function toFontFamily(v: unknown, fallback: string): string {
+  return typeof v === "string" && v.trim() && v.length <= 200 ? v : fallback;
+}
+
 /**
  * Forward-compat + corruption-proof validation. Runs on every state that
  * enters from an untrusted source (localStorage, URL hash). Returns a new,
@@ -263,27 +306,60 @@ export function validate(s: AppState): AppState {
   if (liveFace !== s.liveFace || selectedFace !== s.selectedFace) {
     s = { ...s, liveFace, selectedFace };
   }
-  // accent flows into hexToRgb (crash) and a raw CSS interpolation (injection).
-  if (!isHexColor(s.accent)) {
-    s = { ...s, accent: PRESETS[s.preset]?.accent ?? defaultState().accent };
-  }
-  // Normalize every face: guard null/non-object entries, validate baseColor and
-  // imprint.color (both reach unsafe color sinks), and backfill stickers[].
-  const def = defaultState();
-  s = {
+  const presetId: PresetId = isPresetId(s.preset) ? s.preset : "holo";
+  const preset = PRESETS[presetId];
+  return {
     ...s,
-    faces: s.faces.map((f, i) => {
-      const base = (f && typeof f === "object" ? f : {}) as FaceState;
-      const baseColor = isHexColor(base.baseColor)
-        ? base.baseColor
-        : (PRESETS[s.preset]?.faceColors[i] ?? def.faces[i].baseColor);
-      const stickers = Array.isArray(base.stickers) ? base.stickers : [];
-      const imprint =
-        base.imprint && !isHexColor(base.imprint.color)
-          ? { ...base.imprint, color: "#ffffff" }
-          : base.imprint;
-      return { ...base, baseColor, stickers, imprint };
-    })
+    preset: presetId,
+    // accent flows into hexToRgb (crash) and a raw CSS interpolation (injection).
+    accent: isHexColor(s.accent) ? s.accent : preset.accent,
+    hue: toNumber(s.hue, LIMITS.hue, preset.hue),
+    glow: toNumber(s.glow, LIMITS.glow, preset.glow),
+    radius: toNumber(s.radius, LIMITS.radius, preset.radius),
+    fontFamily: toFontFamily(s.fontFamily, preset.fontFamily),
+    faces: s.faces.map((f, i) => validateFace(f, preset.faceColors[i], preset.fontFamily))
   };
-  return s;
+}
+
+function validateFace(raw: FaceState | null | undefined, fallbackColor: string, fallbackFont: string): FaceState {
+  const face = (raw && typeof raw === "object" ? raw : {}) as FaceState;
+  return {
+    ...face,
+    baseColor: isHexColor(face.baseColor) ? face.baseColor : fallbackColor,
+    stickers: validateStickers(face.stickers),
+    imprint: validateImprint(face.imprint, fallbackFont)
+  };
+}
+
+/** Drops unreadable stickers, clamps the rest onto the face and keeps ids unique (the editor selects by id). */
+function validateStickers(raw: unknown): FaceSticker[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: FaceSticker[] = [];
+  for (const st of raw.slice(0, STICKERS_PER_FACE_MAX) as (Partial<FaceSticker> | null)[]) {
+    if (!st || typeof st.glyph !== "string" || !st.glyph) continue;
+    let id = typeof st.id === "string" && st.id ? st.id.slice(0, 64) : `s${out.length}`;
+    while (seen.has(id)) id += "_";
+    seen.add(id);
+    out.push({
+      id,
+      glyph: st.glyph.slice(0, GLYPH_MAX_UNITS),
+      u: toNumber(st.u, [0, 1], 0.5),
+      v: toNumber(st.v, [0, 1], 0.5),
+      scale: toNumber(st.scale, LIMITS.stickerScale, 1),
+      rotation: toNumber(st.rotation, [-360, 360], 0)
+    });
+  }
+  return out;
+}
+
+function validateImprint(im: Partial<FaceImprint> | undefined | null, fallbackFont: string): FaceImprint | undefined {
+  if (!im || typeof im !== "object" || typeof im.text !== "string" || !im.text.trim()) return undefined;
+  return {
+    text: im.text.slice(0, IMPRINT_MAX_CHARS),
+    color: isHexColor(im.color) ? im.color : "#ffffff",
+    glow: toNumber(im.glow, LIMITS.glow, 0.4),
+    size: toNumber(im.size, LIMITS.imprintSize, 64),
+    fontFamily: toFontFamily(im.fontFamily, fallbackFont)
+  };
 }

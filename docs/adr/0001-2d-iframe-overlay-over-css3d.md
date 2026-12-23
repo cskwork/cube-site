@@ -16,6 +16,10 @@ Render the cube with `WebGLRenderer` only, and lay a normal 2D `<iframe>` over t
 - The iframe cannot tilt with the cube. At oblique angles it would float as a rectangle, so it is hidden and the painted face is shown. Commit `81769f5` added the facing threshold for exactly this.
 - The live site cannot be captured into the photo strip (cross-origin), so `captureViews` renders the painted face.
 
+## Update, 2026-12-23
+
+Straight on, a cube is only a square, so the resting view did not read as a cube. `leanMatrix()` in `src/dice/views.ts` now slides the depth of the cube up and to the left (a cabinet projection), which shows the top and left faces while the front face stays an upright square. The iframe is still flat and never gets a 3D transform; on small screens it gets a plain 2D `scale()`. The iframe now shows only when its face is straight on (`SITE_FACING_DOT = 0.97`), because a leaning cube makes any mismatch more visible. Its size is no longer the bounding box but the largest upright square inside the face (`src/dice/siteSquare.ts`), so it stays on the face when the top or bottom face rolls.
+
 ## Alternatives considered
 
 - `CSS3DRenderer` with a 3D-transformed iframe: rejected because of the input hit-testing failures above.

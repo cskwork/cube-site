@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { STRIP, hostOf, stampText, stripAngles, stripFileName, stripLayout } from "./printStrip";
+import { STRIP, stampText, stripAngles, stripFileName, stripLayout } from "./printStrip";
 
 describe("share/printStrip", () => {
   it("lays out four equal frames above the footer band", () => {
@@ -24,10 +24,5 @@ describe("share/printStrip", () => {
     const d = new Date(2026, 8, 4, 7, 5);
     expect(stripFileName(d)).toBe("cube-site-20260904-0705.png");
     expect(stampText(d)).toBe("2026.09.04 07:05");
-  });
-
-  it("shows the bare host of the live site", () => {
-    expect(hostOf("https://www.example.com/path")).toBe("example.com");
-    expect(hostOf("not a url")).toBe("not a url");
   });
 });

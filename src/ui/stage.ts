@@ -1,35 +1,35 @@
 /**
- * Viewfinder chrome around the 3D cube: the address strip (which site is on
- * the live face, and how it is shown), the view keys (front / overview /
- * turn), a loading state for the live site, and a one-time coach card.
+ * Everything around the viewfinder: the address strip (which site is on the
+ * cube), how that site is shown and the view keys. Loading is in siteLoading.ts.
  */
 
-import { el, on } from "../util/dom";
-import type { AppState, LiveMode, Store } from "../app/state";
+import type { Selection } from "../app/selection";
+import { onChange, type LiveMode, type Store } from "../app/state";
+import type { StickerEditor } from "../app/stickerEditor";
+import type { ViewController } from "../app/viewController";
 import type { SceneHandles } from "../dice/scene";
 import { detectMode } from "../htmlCanvas/adapter";
+import { el, on } from "../util/dom";
+import { normalizeUrl, readableUrl } from "../util/url";
 import { icon } from "./icons";
+import { HTML_IN_CANVAS_DOCS } from "./messages";
+import { watchSiteLoading } from "./siteLoading";
+import { StageNote } from "./stageNote";
+import { createStickerBar } from "./stickerBar";
+
+export interface StageDeps {
+  store: Store;
+  selection: Selection;
+  stickers: StickerEditor;
+  view: ViewController;
+  scene: SceneHandles;
+  viewfinder: HTMLElement;
+}
 
 export interface StageChrome {
   bar: HTMLElement;
   keys: HTMLElement;
-  /** Call once the scene exists; wires the view keys, keyboard and loading state. */
-  attach(scene: SceneHandles, viewfinder: HTMLElement): void;
-}
-
-/** Accepts "example.com" or a full URL; returns a normalized http(s) URL or null. */
-export function normalizeUrl(raw: string): string | null {
-  const v = raw.trim();
-  if (!v) return null;
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`;
-  try {
-    const u = new URL(withScheme);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-    if (!u.hostname.includes(".") && u.hostname !== "localhost") return null;
-    return u.toString();
-  } catch {
-    return null;
-  }
+  note: StageNote;
 }
 
 const MODES: { id: LiveMode; label: string }[] = [
@@ -38,191 +38,165 @@ const MODES: { id: LiveMode; label: string }[] = [
   { id: "html-canvas", label: "HTML-in-Canvas" }
 ];
 
-const COACH_KEY = "cube-site.coach.v1";
+export function createStageChrome(deps: StageDeps): StageChrome {
+  const note = new StageNote(deps.viewfinder.appendChild(el("div", { class: "note-slot" })));
+  addTurnKeys(deps);
+  const siteEntered = watchSiteLoading({ store: deps.store, iframe: deps.scene.iframe, viewfinder: deps.viewfinder, note });
+  const { form, message } = createAddressStrip(deps, siteEntered);
+  return {
+    bar: el("div", { class: "viewfinder-bar" }, [form, message]),
+    keys: createKeyRow(deps),
+    note
+  };
+}
 
-export function createStageChrome(store: Store, opts: { coachArt?: string } = {}): StageChrome {
-  const native = detectMode() === "native";
+// ---------- address strip ----------
 
-  // ---------- address strip ----------
-  const urlInput = el("input", {
+function createAddressStrip(
+  { store, scene, view }: StageDeps, siteEntered: () => void
+): { form: HTMLElement; message: HTMLElement } {
+  const input = el("input", {
     type: "url",
     id: "site-url",
     class: "address__input",
-    inputmode: "url",
     autocomplete: "url",
     spellcheck: "false",
-    placeholder: "https://example.com",
-    value: store.get().targetUrl,
+    enterkeyhint: "go",
+    placeholder: "example.com",
+    value: readableUrl(store.get().targetUrl),
     "aria-describedby": "site-url-msg"
-  }) as HTMLInputElement;
-  const applyBtn = el("button", { type: "submit", class: "key key--ink" }, ["띄우기"]);
-  const msg = el("p", { id: "site-url-msg", class: "address__msg", "aria-live": "polite" });
-  const form = el("form", { class: "address", role: "search", "aria-label": "라이브 사이트" }, [
-    el("label", { class: "address__label", for: "site-url" }, [icon("live", 18), el("span", { class: "sr-only" }, ["라이브 사이트 URL"])]),
-    urlInput,
-    applyBtn
+  });
+  const message = el("p", { id: "site-url-msg", class: "address__msg", role: "alert" });
+  const open = el("a", {
+    class: "address__open",
+    target: "_blank",
+    rel: "noopener noreferrer",
+    href: store.get().targetUrl,
+    "aria-label": "이 사이트를 새 탭에서 열기",
+    title: "새 탭에서 열기"
+  }, [icon("external", 18)]);
+  // novalidate: the browser's own check rejects "example.com", which this field accepts.
+  const form = el("form", { class: "address", novalidate: true, "aria-label": "큐브에 띄울 사이트" }, [
+    el("label", { class: "address__label", for: "site-url" }, [
+      icon("live", 18), el("span", { class: "sr-only" }, ["큐브에 띄울 사이트 주소"])
+    ]),
+    input,
+    open,
+    el("button", { type: "submit", class: "key key--ink" }, ["띄우기"])
   ]);
+
+  const setError = (text: string): void => {
+    message.textContent = text;
+    if (text) input.setAttribute("aria-invalid", "true");
+    else input.removeAttribute("aria-invalid");
+  };
 
   on(form, "submit", (ev) => {
     ev.preventDefault();
-    const url = normalizeUrl(urlInput.value);
+    const url = normalizeUrl(input.value);
     if (!url) {
-      urlInput.setAttribute("aria-invalid", "true");
-      msg.textContent = "주소를 확인해 주세요. 예: example.com";
-      msg.classList.add("is-error");
+      setError(input.value.trim() ? "주소를 확인해 주세요. 예: example.com" : "띄울 사이트 주소를 적어 주세요. 예: example.com");
+      input.focus();
       return;
     }
-    urlInput.removeAttribute("aria-invalid");
-    msg.classList.remove("is-error");
-    msg.textContent = "";
-    urlInput.value = url;
-    store.update((st) => ({ ...st, targetUrl: url }));
-  });
-  on(urlInput, "input", () => {
-    if (urlInput.getAttribute("aria-invalid")) {
-      urlInput.removeAttribute("aria-invalid");
-      msg.classList.remove("is-error");
-      msg.textContent = "";
+    setError("");
+    input.value = readableUrl(url);
+    input.blur(); // closes the phone keyboard so the cube is visible
+    // Older links store the address as it was typed ("https://example.com"), so compare like with like.
+    if (url === normalizeUrl(store.get().targetUrl)) {
+      scene.setTargetUrl(url); // same address again means "reload it"
+      view.showSite();
+    } else {
+      store.update((s) => ({ ...s, targetUrl: url }));
     }
+    siteEntered();
+  });
+  on(input, "input", () => setError(""));
+  on(input, "focus", () => input.select());
+  onChange(store, (s) => s.targetUrl, (url) => {
+    input.value = readableUrl(url);
+    open.href = url;
+    setError("");
   });
 
-  const pills: HTMLButtonElement[] = MODES.map(({ id, label }) => {
+  return { form, message };
+}
+
+// ---------- key row: view keys, site mode, sticker keys ----------
+
+function createKeyRow({ store, selection, stickers, view }: StageDeps): HTMLElement {
+  const siteBtn = viewKey("front", "사이트 보기", () => { selection.set(null); view.showSite(); });
+  const cubeBtn = viewKey("cube", "큐브 보기", () => view.showCube());
+  const syncView = (): void => {
+    siteBtn.setAttribute("aria-pressed", String(view.showingSite()));
+    cubeBtn.setAttribute("aria-pressed", String(!view.showingSite()));
+  };
+  view.subscribe(syncView);
+  syncView();
+
+  const native = detectMode() === "native";
+  const modes = MODES.map(({ id, label }) => {
     const gated = id === "html-canvas" && !native;
     const b = el("button", {
       type: "button",
-      class: "seg__item",
-      "data-mode": id,
-      "aria-pressed": store.get().liveMode === id ? "true" : "false",
+      class: "seg__item" + (gated ? " seg__item--gated" : ""),
       disabled: gated,
+      "aria-label": label,
       title: gated
         ? "Chrome 플래그(chrome://flags/#canvas-draw-element)나 Origin Trial이 켜진 브라우저에서만 쓸 수 있는 실험 기능이에요."
         : undefined
-    }, [label]) as HTMLButtonElement;
-    if (!gated) on(b, "click", () => store.update((st) => ({ ...st, liveMode: id })));
-    return b;
+    }, id === "html-canvas" ? [el("span", { class: "seg__prefix" }, ["HTML-in-"]), "Canvas"] : [label]);
+    on(b, "click", () => {
+      if (store.get().liveMode === id) view.showSite();
+      else store.update((s) => ({ ...s, liveMode: id }));
+    });
+    return { id, b };
   });
-  const seg = el("div", { class: "seg", role: "group", "aria-label": "사이트 면 보기 방식" }, pills);
+  const syncMode = (mode: LiveMode): void =>
+    modes.forEach(({ id, b }) => b.setAttribute("aria-pressed", String(id === mode)));
+  syncMode(store.get().liveMode);
+  onChange(store, (s) => s.liveMode, syncMode);
 
-  const bar = el("div", { class: "viewfinder-bar" }, [form, seg, msg]);
-
-  // ---------- view keys ----------
-  const frontBtn = viewKey("front", "사이트 정면");
-  const overBtn = viewKey("cube", "둘러보기");
-  const leftBtn = viewKey("turnLeft", "왼쪽으로 돌리기", true);
-  const rightBtn = viewKey("turnRight", "오른쪽으로 돌리기", true);
-  const status = el("p", { class: "status-chip" + (native ? " is-on" : "") }, [
-    el("span", { class: "status-chip__dot", "aria-hidden": "true" }),
-    el("span", {}, [native ? "HTML-in-Canvas 사용 가능" : "HTML-in-Canvas 꺼짐"]),
-    el("a", {
-      href: "https://developer.chrome.com/blog/html-in-canvas-origin-trial",
-      target: "_blank",
-      rel: "noopener noreferrer"
-    }, ["자세히"])
-  ]);
-  const keys = el("div", { class: "view-keys", role: "toolbar", "aria-label": "큐브 시점" }, [
-    frontBtn, overBtn, leftBtn, rightBtn, status
+  const viewKeys = el("div", { class: "view-keys" }, [
+    el("div", { class: "view-keys__group", role: "group", "aria-label": "큐브 시점" }, [siteBtn, cubeBtn]),
+    el("div", { class: "seg", role: "group", "aria-label": "사이트 면 보기 방식" }, modes.map(({ b }) => b)),
+    el("p", { class: "status-chip" + (native ? " is-on" : "") }, [
+      el("span", { class: "status-chip__dot", "aria-hidden": "true" }),
+      el("span", {}, [native ? "HTML-in-Canvas 사용 가능" : "HTML-in-Canvas 꺼짐"]),
+      el("a", { href: HTML_IN_CANVAS_DOCS, target: "_blank", rel: "noopener noreferrer" }, ["자세히"])
+    ])
   ]);
 
-  let lastState: AppState = store.get();
-  store.subscribe((s) => {
-    if (s.targetUrl !== lastState.targetUrl && document.activeElement !== urlInput) {
-      urlInput.value = s.targetUrl;
-    }
-    if (s.liveMode !== lastState.liveMode) {
-      pills.forEach((p) => p.setAttribute("aria-pressed", p.dataset.mode === s.liveMode ? "true" : "false"));
-    }
-    lastState = s;
-  });
-
-  function attach(scene: SceneHandles, viewfinder: HTMLElement): void {
-    on(frontBtn, "click", () => scene.setView("front"));
-    on(overBtn, "click", () => scene.setView("overview"));
-    on(leftBtn, "click", () => scene.orbitBy(-Math.PI / 2));
-    on(rightBtn, "click", () => scene.orbitBy(Math.PI / 2));
-
-    // Keyboard orbit on the focused cube canvas.
-    const canvas = scene.renderer.domElement;
-    canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", "3D 사이트 큐브. 화살표 키로 돌리고, Home 키로 사이트 정면을 봐요.");
-    on(canvas, "keydown", (ev) => {
-      const e = ev as KeyboardEvent;
-      const step = Math.PI / 6;
-      const moves: Record<string, () => void> = {
-        ArrowLeft: () => scene.orbitBy(-step),
-        ArrowRight: () => scene.orbitBy(step),
-        ArrowUp: () => scene.orbitBy(0, -step),
-        ArrowDown: () => scene.orbitBy(0, step),
-        Home: () => scene.setView("front"),
-        End: () => scene.setView("overview")
-      };
-      const fn = moves[e.key];
-      if (!fn) return;
-      e.preventDefault();
-      fn();
-    });
-
-    // Live-site loading state: from URL change until the frame reports load.
-    let loadTimer: number | undefined;
-    const loading = el("div", { class: "vf-loading", role: "status" }, [
-      el("span", { class: "vf-loading__bar", "aria-hidden": "true" }),
-      el("span", { class: "vf-loading__text" }, ["사이트 불러오는 중"])
-    ]);
-    viewfinder.appendChild(loading);
-    const setLoading = (on: boolean) => {
-      viewfinder.toggleAttribute("data-loading", on);
-      if (loadTimer) clearTimeout(loadTimer);
-      if (on) {
-        loadTimer = window.setTimeout(() => {
-          viewfinder.removeAttribute("data-loading");
-          msg.textContent = "사이트가 비어 보이면 그 사이트가 다른 곳에 띄우는 걸 막아 둔 거예요. 스타일 카드로 바꿔 보세요.";
-        }, 9000);
-      }
-    };
-    on(scene.iframe, "load", () => setLoading(false));
-    let prevUrl = store.get().targetUrl;
-    store.subscribe((s) => {
-      if (s.targetUrl === prevUrl) return;
-      prevUrl = s.targetUrl;
-      msg.classList.remove("is-error");
-      msg.textContent = "";
-      if (s.liveMode === "iframe") setLoading(true);
-      scene.setView("front");
-    });
-
-    // One-time coach card.
-    let seen = false;
-    try { seen = localStorage.getItem(COACH_KEY) === "1"; } catch { /* private mode */ }
-    if (!seen) {
-      const close = el("button", { type: "button", class: "coach__close", "aria-label": "안내 닫기" }, [icon("close", 16)]);
-      const coach = el("aside", { class: "coach", "aria-label": "사용 안내" }, [
-        opts.coachArt
-          ? el("img", { src: opts.coachArt, alt: "", width: "72", height: "72", decoding: "async" })
-          : null,
-        el("p", {}, [
-          el("strong", {}, ["큐브 바깥을 드래그해서 돌려요."]),
-          " 사이트 면은 진짜 사이트라 바로 눌러 볼 수 있어요."
-        ]),
-        close
-      ]);
-      const dismiss = () => {
-        coach.remove();
-        scene.controls.removeEventListener("start", dismiss);
-        try { localStorage.setItem(COACH_KEY, "1"); } catch { /* ignore */ }
-      };
-      on(close, "click", dismiss);
-      scene.controls.addEventListener("start", dismiss);
-      viewfinder.appendChild(coach);
-    }
-  }
-
-  return { bar, keys, attach };
+  const stickerBar = createStickerBar(stickers);
+  const row = el("div", { class: "key-row" }, [viewKeys, stickerBar]);
+  const syncBar = (): void => {
+    const editing = selection.get() !== null;
+    const hadFocus = stickerBar.contains(document.activeElement);
+    viewKeys.hidden = editing;
+    stickerBar.hidden = !editing;
+    if (hadFocus && !editing) cubeBtn.focus();
+  };
+  selection.subscribe(syncBar);
+  syncBar();
+  return row;
 }
 
-function viewKey(name: Parameters<typeof icon>[0], label: string, iconOnly = false): HTMLButtonElement {
-  return el("button", {
-    type: "button",
-    class: "key key--view" + (iconOnly ? " key--icon" : ""),
-    "aria-label": iconOnly ? label : undefined,
-    title: label
-  }, [icon(name, 18), iconOnly ? null : el("span", { class: "key__label" }, [label])]) as HTMLButtonElement;
+function viewKey(name: Parameters<typeof icon>[0], label: string, run: () => void): HTMLButtonElement {
+  const b = el("button", { type: "button", class: "key key--view", "aria-label": label, title: label }, [
+    icon(name, 18), el("span", { class: "key__label" }, [label])
+  ]);
+  on(b, "click", run);
+  return b;
+}
+
+/** Turn keys sit on the left and right edge of the viewfinder, where the turn goes. */
+function addTurnKeys({ view, viewfinder }: StageDeps): void {
+  for (const [name, label, turn] of [
+    ["left", "왼쪽으로 돌리기", -Math.PI / 2],
+    ["right", "오른쪽으로 돌리기", Math.PI / 2]
+  ] as const) {
+    const b = el("button", { type: "button", class: `turn-key turn-key--${name}`, "aria-label": label, title: label }, [icon(name, 22)]);
+    on(b, "click", () => view.turn(turn));
+    viewfinder.appendChild(b);
+  }
 }

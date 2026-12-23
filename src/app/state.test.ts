@@ -77,4 +77,25 @@ describe("state/validate", () => {
     s.faces[1].imprint = { text: "hi", color: "red;}*{}", glow: 0.4, size: 40, fontFamily: "system-ui" };
     expect(validate(s).faces[1].imprint!.color).toBe("#ffffff");
   });
+
+  it("clamps numbers and repairs values that would stall or break the painter", () => {
+    const s = defaultState() as unknown as Record<string, unknown> & { faces: Record<string, unknown>[] };
+    Object.assign(s, { hue: 9999, glow: "bright", radius: null, preset: "constructor", fontFamily: 7 });
+    s.faces[0].stickers = [
+      { id: "a", glyph: "🌸", u: 9, v: -3, scale: 1e9, rotation: NaN },
+      { id: "a", glyph: "🍑", u: 0.5, v: 0.5, scale: 1, rotation: 0 },
+      { id: "b" }, null, "x"
+    ];
+    s.faces[1].imprint = { text: "가".repeat(500), color: "red", size: Infinity, glow: 5 };
+    s.faces[2].imprint = { text: 42, color: "#ffffff" };
+    const out = validate(s as unknown as AppState);
+    expect(out).toMatchObject({ hue: 360, glow: 0.85, radius: 30, preset: "holo" });
+    expect(typeof out.fontFamily).toBe("string");
+    expect(out.faces[0].stickers).toHaveLength(2);
+    expect(out.faces[0].stickers[0]).toMatchObject({ u: 1, v: 0, scale: 2.5, rotation: 0 });
+    expect(new Set(out.faces[0].stickers.map((x) => x.id)).size).toBe(2);
+    expect(out.faces[1].imprint).toMatchObject({ color: "#ffffff", size: 64, glow: 1 });
+    expect(out.faces[1].imprint!.text).toHaveLength(20);
+    expect(out.faces[2].imprint).toBeUndefined();
+  });
 });

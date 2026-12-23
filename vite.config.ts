@@ -18,7 +18,8 @@ export default defineConfig(({ mode }) => {
   const basePath = env.BASE_PATH ?? "/";
 
   const targetSite = {
-    url: env.TARGET_URL ?? "https://example.com",
+    // The Rubik's Cube article: a real, scrollable page about cubes that allows framing.
+    url: env.TARGET_URL ?? "https://ko.wikipedia.org/wiki/%EB%A3%A8%EB%B9%85%EC%8A%A4_%ED%81%90%EB%B8%8C",
     name: env.TARGET_NAME ?? "Live Site",
     title: env.TARGET_TITLE ?? "내 사이트,\\n바로 입장",
     sub: env.TARGET_SUB ?? "원하는 어떤 URL이든 큐브 안에 띄울 수 있어요.",
@@ -39,6 +40,9 @@ export default defineConfig(({ mode }) => {
       target: "es2022",
       cssTarget: "chrome112",
       sourcemap: true,
+      // Do Hyeon ships as ~120 small unicode-range subsets. Inlined, they make every
+      // visitor download all of them inside the CSS; as files, only the ones used load.
+      assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
       rollupOptions: {
         output: {
           manualChunks: (id) => {

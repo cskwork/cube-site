@@ -106,7 +106,7 @@ components:
 
 ## Overview
 
-Cube Site is designed as a 인생네컷-style photo-booth kiosk that happens to hold a website. The page is the kiosk body, a glossy cobalt field that fills the whole viewport. Two screens sit on it. The **viewfinder** is a pale backdrop sweep behind the 3D cube, inside a thick bezel. The **control screen** is a white panel that walks you through three booth steps: ① 꾸미기 → ② 글자 새기기 → ③ 공유. The one paper object in the system is the **print strip**: a white 600×1800 four-cut photo of the cube.
+Cube Site is designed as a 인생네컷-style photo-booth kiosk that happens to hold a website. The page is the kiosk body, a glossy cobalt field that fills the whole viewport. Two screens sit on it. The **viewfinder** is a pale backdrop sweep behind the 3D cube, inside a thick bezel. The **control screen** is a white panel that walks you through three booth steps: ① 꾸미기 → ② 글자 새기기 → ③ 공유, plus the 보관함 shelf. The one paper object in the system is the **print strip**: a white 600×1800 four-cut photo of the cube.
 
 This is an Operate surface. Expression lives in the key caps, the notch marks and the print, and never in the way of the task. The five cube skins (Y2K Cyber, Frutiger Aero, Soft Pastel, Holographic, Bento Minimal) are content the user applies to the cube, not the app's own look.
 
@@ -134,16 +134,16 @@ Light is the booth in daylight. Dark (`prefers-color-scheme: dark`) is the same 
 
 ## Layout
 
-- **Desktop (>960px):** a two-column grid, `minmax(0,1fr) clamp(340px, 30vw, 420px)`, 20px gutters, full viewport height, with no page scroll. The stage rows are address strip / viewfinder / view keys.
-- **≤960px:** the stage sticks to the top (`min(56svh, 600px)`, min 380px). The control screen scrolls under it as a bottom sheet with a sticky footer. The mode segment drops to its own row.
-- **≤420px:** key labels collapse to icons (every one keeps an `aria-label`). The status chip keeps only its dot and link.
+- **Desktop (>960px):** a two-column grid, `minmax(0,1fr) clamp(340px, 30vw, 420px)`, 20px gutters, full viewport height, with no page scroll. The stage rows are address strip / viewfinder / key row. The key row holds the view keys and the mode segment, and swaps to the sticker keys while a sticker is selected.
+- **≤960px:** the stage sticks to the top (`min(58svh, 600px)`, min 380px). The control screen scrolls under it as a bottom sheet with a sticky footer. Turn keys move to the lower corners on phones. Everything in the panel carries a scroll margin, so a control reached by keyboard stops between the stage and the footer. On screens under about 600px high the gap is smaller than some controls, such as a 보관함 picture, so an edge can still be covered.
+- **≤560px:** key labels collapse to icons (every one keeps an `aria-label`). A mode the browser cannot run is hidden. The status chip is dropped below 1320px; its link is also in the 공유 help.
 - The rhythm is 4pt-based (4, 8, 12, 16, 20, 28). Groups inside a step are 28px apart, and a group title sits 12px above its controls.
 
 ## Elevation & Depth
 
 - **Key lip:** `inset 0 -3px 0 rgba(14,19,48,.14)` gives every key cap a pressed-plastic bottom edge. Pressing a key removes the lip and moves it 1px down.
 - **Screen lift:** `0 18px 40px -22px rgba(6,10,70,.6)` goes under the control screen and the print strip.
-- **Bezel:** the viewfinder uses an inset 2px `kiosk-deep` ring plus a soft inner top shadow. The live-site iframe gets a 2px ink ring and a soft drop.
+- **Bezel:** the viewfinder uses an inset 2px `kiosk-deep` ring plus a soft inner top shadow. The live-site iframe gets a 2px ink ring and sits inside a painted rim of its face. A soft floor shadow stands the cube in the booth.
 - No glass, no glows, no zero-blur block shadows.
 
 ## Shapes
@@ -155,15 +155,20 @@ Radii grow with the object's size: fields 10–12px, keys 14px, cards and the pr
 - **Key** (`.key`): 44px minimum, 2px ink outline, key lip. Variants: `--lemon` (primary), `--ink` (the address 띄우기 key; it turns lemon at night), `--ghost` (reset), `--icon` (44×44), `--small`.
 - **Address strip:** a white field with an ink outline and a cobalt live-site glyph, followed by 띄우기. Errors appear in a white caption chip below it, in danger red.
 - **Mode segment:** sits on `kiosk-deep`. The selected option is white with an ink outline and a lemon notch. The gated HTML-in-Canvas option is dashed.
-- **Step rail:** three equal tabs, each with a Do Hyeon numeral in a ring. The selected tab has a white cap, an ink outline, a cobalt filled numeral, and a lemon notch below it. Arrow keys move between tabs.
+- **Step rail:** four equal tabs, number over label; the fourth is the shelf, with an icon and a count. The selected tab has a white cap, an ink outline, a cobalt filled numeral, and a lemon notch below it. Arrow keys move between tabs.
 - **Face pills:** six labels (오른/왼/윗/밑/앞/뒤). The live face carries the authored browser-window icon.
+- **Sticker keys:** seven icon keys on the cobalt body. The selected sticker has an ink and lemon outline on the cube and the cobalt selection ring on its chip in the panel.
+- **Turn keys:** 44px white keys on the left and right edge of the viewfinder.
+- **Note:** one white card with an ink outline at the foot of the viewfinder, for the first-visit tip, a received link and site help. Only one shows at a time, and it always has a close key.
+- **Shelf card:** a still picture of the cube on the backdrop, name and date below, rename and remove as icon keys. The cube on the stage has the cobalt ring used for presets.
 - **Toast (telop caption):** a lemon pill at the bottom centre with a 2px ink outline and Do Hyeon text. It can carry one action (되돌리기).
 - **Print tray:** a backdrop-coloured tray. Before the first print it shows the empty-strip illustration. A fresh print feeds in with the single authored motion (clip-path reveal and a 36px drop, 1.2s ease-out).
 - **Icons:** the authored set in `src/ui/icons.ts` (24px grid, 2px round stroke). Emoji appear only as sticker content.
 
 ## Do's and Don'ts
 
-- Do keep the cube visible as a 3D object. The first view starts on the shoulder, then turns to face the site.
+- Do keep the cube visible as a 3D object. The first view starts on the shoulder, then turns to face the site; straight-on views lean so the top and left faces stay visible.
+- Do show the result of every edit. The site steps aside while the visitor decorates.
 - Do give every new control a key-cap shape, a 44px target, and a visible focus ring (lemon plus ink on cobalt, cobalt inside the control screen).
 - Do write copy in the product's own Korean voice: short, friendly, and naming the action.
 - Don't add a second saturated accent, gradient text, glass panels, or neon glows. That is the old dev-playground look this world replaced.

@@ -98,3 +98,67 @@ export function orbit(pos: Vec3, dTheta: number, dPhi: number): Vec3 {
 export function easeOutExpo(t: number): number {
   return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
 }
+
+/** Side of the cube in world units. */
+export const CUBE_SIZE = 1.6;
+
+export interface FaceFrame { normal: Vec3; right: Vec3; up: Vec3 }
+
+/** Which way is right and up on screen when looking straight at a face. */
+export function faceFrame(faceId: number): FaceFrame {
+  const normal = FACE_NORMALS[faceId] ?? FACE_NORMALS[4];
+  // The top and bottom faces are looked at from just off the pole, which puts -Z / +Z upward.
+  if (normal[1] !== 0) return { normal, right: [1, 0, 0], up: [0, 0, -normal[1]] };
+  return { normal, right: [normal[2], 0, -normal[0]], up: [0, 1, 0] };
+}
+
+/** The face most squarely pointed at the camera, and how squarely (1 = straight on). */
+export function facingFace(camera: Vec3): { face: number; dot: number } {
+  const len = Math.hypot(...camera) || 1;
+  let best = { face: 4, dot: -Infinity };
+  FACE_NORMALS.forEach((n, face) => {
+    const dot = facing(n, camera, len);
+    if (dot > best.dot) best = { face, dot };
+  });
+  return best;
+}
+
+/** Cosine of the angle between a face's normal and the camera direction. */
+export function faceDot(faceId: number, camera: Vec3): number {
+  return facing(FACE_NORMALS[faceId] ?? FACE_NORMALS[4], camera, Math.hypot(...camera) || 1);
+}
+
+function facing(n: Vec3, camera: Vec3, len: number): number {
+  return (n[0] * camera[0] + n[1] * camera[1] + n[2] * camera[2]) / len;
+}
+
+/** How far the back of the cube slides left and up, per unit of depth, when a face is straight on. */
+const LEAN = { left: 0.4, up: 0.36 };
+/** Depth that stays put, so the leaning cube remains centred in the frame. */
+const LEAN_PIVOT = 0.4;
+const LEAN_FADE_ANGLE = Math.PI / 4;
+
+/**
+ * Cabinet-projection lean, as a column-major 4x4 matrix for the cube.
+ *
+ * Seen exactly from the front a cube is only a square, and the live site must
+ * stay a flat, untransformed rectangle to remain clickable (ADR 0001). Sliding
+ * the depth of the cube sideways keeps that front face square on screen while
+ * the top and left faces come into view, so the cube always reads as a cube.
+ * The lean fades out as the camera orbits away from the face.
+ */
+export function leanMatrix(camera: Vec3): number[] {
+  const { face, dot } = facingFace(camera);
+  const angle = Math.acos(Math.min(1, dot));
+  const strength = Math.max(0, 1 - angle / LEAN_FADE_ANGLE);
+  const { normal: n, right, up } = faceFrame(face);
+  const slide = [0, 1, 2].map((i) => strength * (LEAN.up * up[i] - LEAN.left * right[i]));
+  const rest = CUBE_SIZE / 2 - LEAN_PIVOT;
+  const m: number[] = [];
+  for (let col = 0; col < 3; col++) {
+    for (let row = 0; row < 3; row++) m.push((row === col ? 1 : 0) - slide[row] * n[col]);
+    m.push(0);
+  }
+  m.push(slide[0] * rest, slide[1] * rest, slide[2] * rest, 1);
+  return m;
+}
