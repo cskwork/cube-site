@@ -247,7 +247,7 @@ export function createScene(
       liveFace = faceId;
     },
     setLiveFaceTexture,
-    setTargetUrl: (url) => { iframe.src = url; },
+    setTargetUrl: (url) => navigateFrame(iframe, url),
     setCornerRadius: (radius) => {
       if (radius === cornerRadius) return;
       cornerRadius = radius;
@@ -267,6 +267,16 @@ export function createScene(
 
 function cubeGeometry(radius: number): THREE.BufferGeometry {
   return new RoundedBoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE, 6, cornerRatio(radius) * CUBE_SIZE);
+}
+
+/**
+ * Setting `src` would add an entry to the tab's history, and the back key would
+ * then walk through old sites inside the cube while the page seems not to react.
+ */
+function navigateFrame(iframe: HTMLIFrameElement, url: string): void {
+  // Replacing an address with a fragment by itself does not load it again.
+  if (iframe.contentWindow && !url.includes("#")) iframe.contentWindow.location.replace(url);
+  else iframe.src = url;
 }
 
 function createSiteFrame(src: string): HTMLIFrameElement {

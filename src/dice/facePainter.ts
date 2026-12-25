@@ -4,15 +4,19 @@
  */
 
 import type { AppState, FaceId, FaceImprint, FaceState } from "../app/state";
+import { shownMode, siteCard } from "../app/sites";
 import { STICKER_UNIT } from "../app/stickers";
+import { iconPath, type IconName } from "../ui/icons";
 import { hostOf } from "../util/url";
+import { imprintBox } from "./imprint";
+import { canvasFont } from "./imprintFonts";
+import { isPlate, PICTURE_SHARE, siteCardBox } from "./siteCardBox";
 
 export const FACE_SIZE = 1024;
+const INK = "#0e1330";
 
 const FONT_STACK = '"Pretendard Variable", "Apple SD Gothic Neo", system-ui, sans-serif';
 const EMOJI_STACK = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-/** Widest an imprint may be, as a fraction of the face. */
-const IMPRINT_MAX_WIDTH = 0.86;
 
 /** Paint everything the visitor sees on one face. `selectedId` outlines the sticker being edited. */
 export function paintFace(
@@ -22,15 +26,9 @@ export function paintFace(
   selectedId: string | null = null
 ): void {
   paintBackground(ctx, s, s.faces[faceId]);
-  if (faceId === s.liveFace && s.liveMode === "card") paintSiteCard(ctx, s);
+  // Also under a live site: while that steps aside, the face still says which site it carries.
+  if (faceId === s.liveFace) paintSiteCard(ctx, s);
   paintDecoration(ctx, s.faces[faceId], selectedId);
-}
-
-/** Where the site card sits on its face, as fractions of the face. */
-const CARD = { x: 0.12, y: 0.17, w: 0.76, h: 0.66 } as const;
-
-export function isOnSiteCard(u: number, v: number): boolean {
-  return u >= CARD.x && u <= CARD.x + CARD.w && v >= CARD.y && v <= CARD.y + CARD.h;
 }
 
 /** Rounded-corner radius of the cube as a fraction of its side, from the 8..40 slider. */
@@ -129,17 +127,15 @@ function paintDecoration(ctx: CanvasRenderingContext2D, face: FaceState, selecte
 function paintImprint(ctx: CanvasRenderingContext2D, im: FaceImprint): void {
   const W = FACE_SIZE;
   ctx.save();
+  const box = imprintBox(im);
   ctx.shadowColor = im.color;
-  ctx.shadowBlur = 12 + im.glow * 36;
+  // A small text keeps its edges: the glow shrinks with it.
+  ctx.shadowBlur = (12 + im.glow * 36) * Math.min(1, (box.size * W) / 180);
   ctx.fillStyle = im.color;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const wanted = Math.round(W * (im.size / 256));
-  ctx.font = `800 ${wanted}px ${im.fontFamily}`;
-  // Long text shrinks to fit instead of running off the face.
-  const fitted = fitFontSize(wanted, ctx.measureText(im.text).width, W * IMPRINT_MAX_WIDTH);
-  if (fitted !== wanted) ctx.font = `800 ${fitted}px ${im.fontFamily}`;
-  ctx.fillText(im.text, W / 2, W / 2);
+  ctx.font = canvasFont(im.fontFamily, Math.floor(box.size * W));
+  ctx.fillText(im.text, box.u * W, box.v * W);
   ctx.restore();
 }
 
@@ -159,82 +155,100 @@ function paintSelection(ctx: CanvasRenderingContext2D, size: number): void {
 }
 
 /**
- * Paint a browser-window-style preview card representing the live target
- * site, on top of the already-painted themed panel. Used by "card" mode so
- * the live face shows something meaningful when the real iframe is hidden
- * (e.g. the site sends X-Frame-Options: DENY).
+ * The card that names the site on its face: a small window with the site's name,
+ * its colour and a picture of what people do there. No logos, only our own drawing.
  */
 function paintSiteCard(ctx: CanvasRenderingContext2D, s: AppState): void {
   const W = FACE_SIZE;
-  const accent = s.accent;
-
-  const host = hostOf(s.targetUrl);
-
-  // ---- inner card ----
-  const cx = W * CARD.x, cy = W * CARD.y, cw = W * CARD.w, ch = W * CARD.h;
+  const { name, color, motif } = siteCard(s.targetUrl);
+  const box = siteCardBox(s.faces[s.liveFace]);
+  const plate = isPlate(box);
+  const x = W * box.x, y = W * box.y, w = W * box.w, h = W * box.h;
+  const pad = plate ? h * 0.2 : w * 0.075;
+  // The picture is a band on top of the card, or a tile at the start of the plate.
+  const pictureW = plate ? h : w;
+  const pictureH = plate ? h : h * PICTURE_SHARE;
+  const r = W * (plate ? 0.035 : 0.045);
   ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.45)";
-  ctx.shadowBlur = W * 0.045;
-  ctx.shadowOffsetY = W * 0.012;
-  ctx.fillStyle = "rgba(12,15,26,0.84)";
-  roundRect(ctx, cx, cy, cw, ch, W * 0.045);
+
+  ctx.shadowColor = "rgba(14,19,48,0.35)";
+  ctx.shadowBlur = W * 0.035;
+  ctx.shadowOffsetY = W * 0.014;
+  ctx.fillStyle = "#ffffff";
+  roundRect(ctx, x, y, w, h, r);
   ctx.fill();
   ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
 
-  // ---- title bar: traffic lights + address pill ----
-  const barH = ch * 0.15;
-  const dotR = barH * 0.13;
-  const dotY = cy + barH * 0.5;
-  ["#ff5f57", "#febc2e", "#28c840"].forEach((c, i) => {
-    ctx.fillStyle = c;
-    circle(ctx, cx + cw * 0.06 + i * dotR * 3, dotY, dotR);
-  });
-  const pillX = cx + cw * 0.28, pillW = cw * 0.64;
-  const pillH = barH * 0.5, pillY = dotY - pillH / 2;
-  ctx.fillStyle = "rgba(255,255,255,0.10)";
-  roundRect(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+  // ---- picture ----
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, pictureW, pictureH);
+  const middleY = y + pictureH * (plate ? 0.5 : 0.56);
+  if (!plate) {
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    circle(ctx, x + w * 0.5, middleY, pictureH * 0.4);
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    for (let i = 0; i < 3; i++) circle(ctx, x + pad + i * w * 0.042, y + h * 0.075, w * 0.012);
+  }
+  paintIcon(ctx, motif, x + pictureW / 2, middleY, pictureH * (plate ? 0.6 : 0.5), 1.7);
+  ctx.restore();
+
+  // ---- open key ----
+  const keyH = plate ? h * 0.6 : h * 0.17;
+  // A site that opens in the cube says so; the arrow means a new tab.
+  const opensHere = shownMode(s) !== "card";
+  const keyW = opensHere ? keyH * 1.75 : keyH;
+  const keyX = x + w - pad - keyW;
+  const keyY = y + (plate ? (h - keyH) / 2 : pictureH + (h - pictureH - keyH) / 2);
+  ctx.fillStyle = INK;
+  roundRect(ctx, keyX, keyY, keyW, keyH, keyH * 0.28);
   ctx.fill();
-  ctx.fillStyle = "rgba(231,233,242,0.92)";
-  ctx.font = `500 ${Math.round(barH * 0.34)}px ${FONT_STACK}`;
+  if (opensHere) {
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `800 ${Math.round(keyH * 0.5)}px ${FONT_STACK}`;
+    ctx.fillText("열기", keyX + keyW / 2, keyY + keyH * 0.53);
+  } else paintIcon(ctx, "external", keyX + keyW / 2, keyY + keyH / 2, keyH * 0.56, 2.4);
+
+  // ---- name and address ----
+  const textX = plate ? x + pictureW + pad : x + pad;
+  const textW = keyX - textX - w * 0.03;
+  const line = (text: string, weight: number, wanted: number, atY: number): void => {
+    ctx.font = `${weight} ${wanted}px ${FONT_STACK}`;
+    ctx.font = `${weight} ${fitFontSize(wanted, ctx.measureText(text).width, textW)}px ${FONT_STACK}`;
+    ctx.fillText(text, textX, atY);
+  };
   ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(truncate(host, 30), pillX + pillW * 0.06, dotY);
-
-  // ---- divider ----
-  ctx.strokeStyle = "rgba(255,255,255,0.08)";
-  ctx.lineWidth = Math.max(1, W * 0.0015);
-  ctx.beginPath();
-  ctx.moveTo(cx, cy + barH);
-  ctx.lineTo(cx + cw, cy + barH);
-  ctx.stroke();
-
-  // ---- body: headline + host line ----
-  const bodyX = cx + cw * 0.08;
-  ctx.fillStyle = "#f7f8ff";
-  ctx.font = `800 ${Math.round(ch * 0.13)}px ${FONT_STACK}`;
   ctx.textBaseline = "alphabetic";
-  ctx.fillText("라이브 사이트", bodyX, cy + barH + ch * 0.28);
-  ctx.fillStyle = "rgba(200,205,242,0.85)";
-  ctx.font = `500 ${Math.round(ch * 0.075)}px ${FONT_STACK}`;
-  ctx.fillText(truncate(host, 34), bodyX, cy + barH + ch * 0.45);
+  const title = truncate(name, 16);
+  const host = truncate(hostOf(s.targetUrl), 30);
+  // A low plate has room for one line.
+  const nameOnly = plate && h < W * 0.15;
+  ctx.fillStyle = INK;
+  if (nameOnly) line(title, 800, Math.round(h * 0.46), y + h * 0.66);
+  else line(title, 800, Math.round(h * (plate ? 0.36 : 0.145)), y + h * (plate ? 0.5 : 0.76));
+  ctx.fillStyle = "#464c6e";
+  if (!nameOnly) line(host, 600, Math.round(h * (plate ? 0.2 : 0.066)), y + h * (plate ? 0.79 : 0.88));
 
-  // ---- CTA pill ----
-  const ctaW = cw * 0.46, ctaH = ch * 0.16;
-  const ctaX = bodyX, ctaY = cy + ch * 0.72;
-  const g = ctx.createLinearGradient(ctaX, ctaY, ctaX + ctaW, ctaY + ctaH);
-  g.addColorStop(0, accent);
-  g.addColorStop(1, lighten(accent, 0.22));
-  ctx.fillStyle = g;
-  roundRect(ctx, ctaX, ctaY, ctaW, ctaH, ctaH / 2);
-  ctx.fill();
-  ctx.fillStyle = "#0b0f1a";
-  ctx.font = `800 ${Math.round(ctaH * 0.42)}px ${FONT_STACK}`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText("입장 →", ctaX + ctaW * 0.16, ctaY + ctaH / 2);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = W * 0.007;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.stroke();
+  ctx.restore();
+}
 
+/** A white line drawing from the icon set, centred on a point. */
+function paintIcon(ctx: CanvasRenderingContext2D, name: IconName, cx: number, cy: number, size: number, lineWidth: number): void {
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(size / 24, size / 24);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.stroke(iconPath(name));
   ctx.restore();
 }
 

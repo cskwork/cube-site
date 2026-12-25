@@ -22,7 +22,7 @@ export function restoreUnsavedLink(): void {
     sessionStorage.removeItem(KEY);
     const saved = raw ? (JSON.parse(raw) as { shown?: unknown; newer?: unknown }) : null;
     if (typeof saved?.newer === "string" && saved.shown === location.hash) {
-      history.replaceState(null, "", saved.newer);
+      history.replaceState(history.state, "", saved.newer);
     }
   } catch { /* private mode or damaged entry: open the address as it is */ }
 }

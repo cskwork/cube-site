@@ -26,6 +26,13 @@ export function readableUrl(url: string): string {
   }
 }
 
+/** The address without the parts nobody types: "youtube.com" for "https://youtube.com/". Typing it back gives the same address. */
+export function shortUrl(url: string): string {
+  const readable = readableUrl(url);
+  const short = readable.replace(/^https:\/\//, "").replace(/^([^/?#]+)\/$/, "$1");
+  return normalizeUrl(short) === normalizeUrl(url) ? short : readable;
+}
+
 /** The bare host for display; the input itself when it is not a URL. */
 export function hostOf(url: string): string {
   try {

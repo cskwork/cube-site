@@ -28,8 +28,8 @@ export class ViewController {
     this.setSite(false);
   }
 
-  showFace(face: FaceId): void {
-    this.scene.setView(face);
+  showFace(face: FaceId, opts?: { durationMs?: number }): void {
+    this.scene.setView(face, opts);
     this.setSite(false);
   }
 

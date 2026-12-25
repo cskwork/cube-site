@@ -7,7 +7,7 @@ Decorate a 3D cube that holds a live website, then share it as a link or a four-
 
 ## Problem
 
-Showing off a website usually means a flat screenshot. Cube Site puts the real, clickable site on one face of a 3D cube and lets you decorate it with themes, stickers and text. Sites that refuse to be embedded can still be shown as a painted "style card". The whole result travels in a single URL, with no server or account, and can also be printed as a 600×1800 photo strip. It also serves as a working, capability-gated example of Chrome's experimental HTML-in-Canvas API (`drawElementImage`).
+Showing off a website usually means a flat screenshot. Cube Site puts the real, clickable site on one face of a 3D cube and lets you decorate it with themes, stickers and text. Sites that refuse to be embedded are shown as a painted card with their name, colour and a picture of what people do there. The whole result travels in a single URL, with no server or account, and can also be printed as a 600×1800 photo strip. It also serves as a working, capability-gated example of Chrome's experimental HTML-in-Canvas API (`drawElementImage`).
 
 ## Architecture
 
@@ -57,7 +57,7 @@ npm run verify           # typecheck + test + build
 
 ## Testing
 
-`npm run verify` on 2026-12-23 (local): **19 files, 112 tests passed**, typecheck and build passed.
+`npm run verify` on 2026-12-25 (local): **22 files, 133 tests passed**, typecheck and build passed.
 
 | File | Covers |
 |---|---|
@@ -68,29 +68,34 @@ npm run verify           # typecheck + test + build
 | `src/app/history.test.ts` | undo/redo, burst grouping, face selection ignored, stack limit, bringing back a replaced cube |
 | `src/share/hash.test.ts`, `oldLink.test.ts` | codec roundtrip, size budget, legacy format, unsafe `targetUrl`, a link and stored cube copied from the earlier published site |
 | `src/share/printStrip.test.ts`, `unsavedLink.test.ts` | strip layout, capture angles, file name; the last edit before a reload |
+| `src/dice/facePainter.test.ts`, `siteCardBox.test.ts` | the face names its site after a theme and under stickers; the card and new stickers keep clear of text |
+| `src/app/sites.test.ts` | a name or bare host leads to the right address, which sites refuse the cube, the card of an unlisted site |
+| `src/app/linkTrail.test.ts` | a received cube stays reachable: history entry, reload, damaged entry |
+| `src/dice/imprint.test.ts` | text that cannot grow further, moving it, its place in a link, letterings of earlier links |
 | `src/dice/views.test.ts` | camera views and the cabinet-projection lean |
 | `src/dice/siteSquare.test.ts` | the live site stays full size and on its face when the top or bottom face turns |
 | `src/htmlCanvas/adapter.test.ts` | detection, painting and refusal with a stubbed `drawElementImage` |
 | `src/util/url.test.ts` | address normalization and readable display |
 | `src/ui/tools.test.ts` | panel rebuilds, focus, sticker controls, shelf |
-| `src/ui/siteLoading.test.ts` | loading, blocked, slow and offline notes, also when the same address is entered again |
-| `src/ui/stage.test.ts` | the address form on a link from the earlier published site: an unchanged address reloads, another one is an undoable change |
+| `src/ui/siteLoading.test.ts` | loading, blocked, slow and offline notes; no question about a site known to open or to refuse |
+| `src/ui/stage.test.ts` | the address form on a link from the earlier published site: an unchanged address reloads, another one is an undoable change; site names, suggestions, mistakes and the first tap |
 
 WebGL rendering, the iframe overlay, dragging on the cube and real `drawElementImage` painting are not covered by automated tests. CI (`.github/workflows/ci.yml`) runs typecheck, tests and a Pages-path build on every pull request and push to `main`.
 
 ## Features
 
 - **Live site on a face.** One face of the cube is a real `<iframe>`, screen-tracked to the live face each frame over the Three.js WebGL canvas. You click buttons, scroll, type, submit forms — through the cube. (A 2D overlay was chosen over `CSS3DRenderer` because Chrome's CSS-3D iframe hit-testing is unreliable.)
-- **Three live-face modes.** `실제 사이트` (interactive iframe, default), `스타일 카드` (a Canvas2D site-preview card for sites that block framing), and `HTML-in-Canvas` (experimental — see below).
-- **Decorate every face.** 5 themes, corner radius (the cube itself is rounded), edge light, tint, a colour per face, and one line of text per face that shrinks to fit. Any edit turns the cube to what changed.
+- **Three looks, one switch.** `큐브` (the whole cube with its decoration), `사이트` (the interactive iframe) and `카드` (a painted card of the site). The experimental `HTML-in-Canvas` mode is under 공유 → 개발자용 실험 (see below).
+- **Decoration first.** A cube with text or stickers under its site opens on the decoration, for its maker after a reload and for whoever gets the link. The same face carries a card with the site's name; pressing it, or `사이트`, shows the live page.
+- **Decorate every face.** 5 themes, corner radius (the cube itself is rounded), edge light, tint, a colour per face, and one line of text per face that can be dragged, shrinks to fit, and comes in five letterings shipped with the app. Any edit turns the cube to what changed.
 - **Sticker editor.** 24 emoji stickers. Drag one on the cube, or use the keys and sliders to move, resize, tilt, copy, raise or remove it. With the cube focused: arrows, `+`/`-`, Delete, Escape. Up to 30 per face.
 - **Put the site on any face.** `○면으로 사이트 옮기기` moves the live site to the selected face.
-- **Swap any URL at runtime.** Type `example.com` or a full URL into the address strip. A loading state shows while it loads, and a note offers the style card if the site refuses to be embedded.
-- **Share via URL hash.** The decoration state AND the active URL serialize to a compact base64url hash. Opening someone else's link never costs you your own cube: it goes to the shelf first, with a button to return to it. If browser storage is full, the saved cube is left untouched and the note says so.
+- **Swap the site at runtime.** Type an address or a well-known name (`네이버 웹툰`), or press a suggested site that opens in the cube. Sites known to refuse embedding (`src/app/sites.ts`, checked on 2026-12-25) become a card at once; for any other site a note offers the card.
+- **Share via URL hash.** The decoration state AND the active URL serialize to a compact base64url hash. Opening someone else's link never costs you your own cube: it goes to the shelf first, with a button to return to it. The received cube stays one press, or one step back in the browser, away. If browser storage is full, the saved cube is left untouched and the strip above the tabs says so.
 - **보관함 (shelf).** Keep up to 40 named cubes in this browser, with pictures; open, rename, remove, undo.
 - **네컷 출력.** Print the decorated cube as a four-frame photo-booth strip (600×1800 PNG). Save it, or send it with the Web Share API where supported.
 - **Undo / redo.** Every edit can be undone (Ctrl/⌘ Z, Shift+Ctrl/⌘ Z, or the footer keys), including reset and opening a kept cube.
-- **View keys + keyboard orbit.** 사이트 보기 / 큐브 보기, turn keys on both edges, plus arrow keys, Home and End on the focused cube, so rotating never requires a drag.
+- **Turn keys + keyboard orbit.** Turn keys on both edges, plus arrow keys, Home and End on the focused cube, so rotating never requires a drag.
 - **Pure static site.** Vite + TypeScript + Three.js. `npm run build` emits `dist/` that drops onto GitHub Pages / Vercel / Netlify / Cloudflare Pages / S3 with no backend.
 - **Korean-first UI** following the [10 award-worthy web design rules](https://github.com/cskwork/web-design-10-rules) — tokens, 8pt rhythm, instant 5-second clarity, prefers-reduced-motion, WCAG-grade focus rings.
 
@@ -102,9 +107,9 @@ Chrome's [HTML-in-Canvas](https://developer.chrome.com/blog/html-in-canvas-origi
 2. On each `onpaint`, `ctx.drawElementImage(panel, 0, 0)` snapshots that DOM into the canvas ([`src/htmlCanvas/adapter.ts`](src/htmlCanvas/adapter.ts)).
 3. That canvas backs a `THREE.CanvasTexture` mapped onto the rotating cube's live face ([`src/htmlCanvas/liveFace.ts`](src/htmlCanvas/liveFace.ts)) — so it's genuinely *HTML → canvas → WebGL*.
 
-The adapter feature-detects `ctx.drawElementImage` (`detectMode()`); the status chip under the viewfinder ([`src/ui/stage.ts`](src/ui/stage.ts)) reports whether native mode is active, and the mode pill is disabled with an explanation when it isn't. If a browser has the method but refuses to paint, the app falls back to the real site and says so.
+The adapter feature-detects `ctx.drawElementImage` (`detectMode()`); the 개발자용 실험 section ([`src/ui/sharePanel.ts`](src/ui/sharePanel.ts)) offers the mode only when it is native. If a browser has the method but refuses to paint, the app falls back to the real site and says so.
 
-**This is an experimental, single-browser feature** — it runs only on Chromium 147+ with the `chrome://flags/#canvas-draw-element` flag, or Chrome 148–151 with an Origin-Trial token; never Firefox/Safari. So `실제 사이트` (iframe) is the honest cross-browser default, and the `HTML-in-Canvas` mode gracefully falls back to the iframe when unsupported.
+**This is an experimental, single-browser feature** — it runs only on Chromium 147+ with the `chrome://flags/#canvas-draw-element` flag, or Chrome 148–151 with an Origin-Trial token; never Firefox/Safari. So `사이트` (iframe) is the honest cross-browser default, and the `HTML-in-Canvas` mode gracefully falls back to the iframe when unsupported.
 
 ## Source layout
 
@@ -119,6 +124,8 @@ src/
 │   ├── stickerEditor.ts    sticker commands shared by keys, panel, keyboard, drag
 │   ├── selection.ts        which sticker is being edited (never saved)
 │   ├── shelf.ts            보관함 storage
+│   ├── sites.ts            known sites: names, which refuse the cube, how their card looks
+│   ├── linkTrail.ts        keeps a received cube reachable through the browser history
 │   ├── arrival.ts          what opening a link replaces
 │   ├── ownCube.ts          keeps the visitor's cube when a link replaces it
 │   ├── reveal.ts           what must be visible after an edit
@@ -127,6 +134,7 @@ src/
 │   ├── scene.ts            Three.js cube + 2D iframe overlay + view tweens + capture
 │   ├── views.ts            camera viewpoints and the cube's lean as pure math
 │   ├── siteSquare.ts       where the flat site goes on the projected face
+│   ├── imprint.ts, imprintFonts.ts   place, size and lettering of the text on a face
 │   ├── facePainter.ts      paints a face onto a 2D canvas (cube, shelf pictures)
 │   └── faceTextures.ts     the six faces as CanvasTextures
 ├── htmlCanvas/
@@ -140,7 +148,9 @@ src/
 ├── ui/
 │   ├── tools.ts            control screen: tabs, active panel, footer
 │   ├── decoPanel.ts, imprintPanel.ts, sharePanel.ts, shelfPanel.ts, printPanel.ts
-│   ├── stage.ts            address strip, view keys, mode switch
+│   ├── stage.ts            what-to-look-at switch, turn keys, sticker keys
+│   ├── addressStrip.ts     site name or address, suggested sites
+│   ├── receivedStrip.ts    received cube: make your own, go back, see it again
 │   ├── siteLoading.ts      loading state; slow, blocked and offline notes
 │   ├── cubeInput.ts        pointer and keyboard input on the cube
 │   ├── stickerBar.ts, stageNote.ts, startFailure.ts, toast.ts
@@ -153,7 +163,7 @@ src/
 ## Limitations and next steps
 
 - **Cross-origin popups.** A target site's `target="_blank"` links or `window.open` calls cannot be redirected back into the cube iframe — by browser security spec, cross-origin documents can't be re-targeted from outside. For same-origin targets, the app injects `<base target="_self">` on load so internal nav stays in-cube.
-- **X-Frame-Options.** Sites that serve `X-Frame-Options: DENY` or strict `Content-Security-Policy: frame-ancestors` will load blank. Switch the address strip's "스타일 카드" mode to hide the empty iframe and show the WebGL face decoration instead.
+- **X-Frame-Options.** Sites that serve `X-Frame-Options: DENY` or strict `Content-Security-Policy: frame-ancestors` cannot be shown, and a page cannot detect the refusal. The common ones are listed in `src/app/sites.ts` and shown as cards; the list has to be kept up to date by hand. For others the visitor presses `카드`.
 - **HTML-in-Canvas is experimental & Chromium-only.** The `HTML-in-Canvas` mode needs Chromium 147+ with `chrome://flags/#canvas-draw-element`, or an Origin-Trial token (trial runs ~M148–M151, 2026; it expires). Firefox/Safari are unsupported. The iframe/card modes need none of this and work everywhere.
 - **Origin Trial on a real deploy.** GitHub Pages cannot send an `Origin-Trial` response header, so the only way to enable the OT in production is the `<meta http-equiv="origin-trial">` slot — set the `OT_TOKEN` repo secret (CI injects it via `%OT_TOKEN%`) with a token registered for `https://cskwork.github.io`. Note: `*.vercel.app` is on the Public Suffix List, so no wildcard Vercel token can be issued — use a custom domain (Vercel *can* set the `Origin-Trial` response header) or register per preview URL.
 

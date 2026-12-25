@@ -1,13 +1,14 @@
 /**
  * Loading state of the live site, and the notes that help when it does not
  * appear. A site note describes one attempt, so the next attempt or a finished
- * load takes it away; a received-link note stays, as it holds the way back.
+ * load takes it away. Sites known to refuse the cube never get here: they are
+ * cards from the start (app/sites.ts).
  */
 
+import { shownMode, siteOf } from "../app/sites";
 import { onChange, type Store } from "../app/state";
 import { el, on } from "../util/dom";
 import type { StageNote } from "./stageNote";
-import { toast } from "./toast";
 
 export interface SiteLoadingDeps {
   store: Store;
@@ -19,8 +20,6 @@ export interface SiteLoadingDeps {
 /** After this long without a response the visitor is told what to try. */
 export const SLOW_SITE_MS = 9000;
 
-const OFFLINE = { strong: "인터넷에 연결되어 있지 않아요.", text: "연결한 뒤 띄우기를 다시 눌러 주세요." };
-
 /** Returns the function to call when the visitor enters an address by hand. */
 export function watchSiteLoading({ store, iframe, viewfinder, note }: SiteLoadingDeps): () => void {
   viewfinder.appendChild(el("div", { class: "vf-loading", role: "status" }, [
@@ -29,7 +28,8 @@ export function watchSiteLoading({ store, iframe, viewfinder, note }: SiteLoadin
   ]));
   let timer: number | undefined;
   let entered = false;
-  const useCard = { label: "스타일 카드로 보기", run: () => store.update((s) => ({ ...s, liveMode: "card" })) };
+  const loadsSite = (): boolean => shownMode(store.get()) === "iframe";
+  const useCard = { label: "카드로 바꾸기", run: () => store.update((s) => ({ ...s, liveMode: "card" })) };
 
   const setLoading = (loading: boolean): void => {
     viewfinder.toggleAttribute("data-loading", loading);
@@ -50,29 +50,30 @@ export function watchSiteLoading({ store, iframe, viewfinder, note }: SiteLoadin
     setLoading(false);
     closeSiteNote();
     // A refused site fires "load" too and cannot be told apart, so offer the way out for each entered address.
-    if (!entered || store.get().liveMode !== "iframe") return;
+    if (!entered || !loadsSite()) return;
     entered = false;
-    if (!navigator.onLine) {
-      if (note.kind) toast(`${OFFLINE.strong} ${OFFLINE.text}`, "warn");
-      else note.show({ kind: "site", ...OFFLINE });
-    } else if (!note.kind) {
-      note.show({
-        kind: "site", strong: "화면이 비어 보이나요?",
-        text: "그렇다면 다른 곳에 띄우는 걸 막아 둔 사이트예요.", actions: [useCard]
-      });
-    }
+    if (navigator.onLine && siteOf(store.get().targetUrl)) return; // known to open
+    note.show(navigator.onLine
+      ? {
+          kind: "site", strong: "하얗거나 회색 화면만 보이나요?",
+          text: "다른 곳에 뜨는 걸 막아 둔 사이트일 때 그래요.", actions: [useCard]
+        }
+      : { kind: "site", strong: "인터넷에 연결되어 있지 않아요.", text: "연결한 뒤 띄우기를 다시 눌러 주세요." });
   });
   onChange(store, (s) => s.targetUrl, () => {
     note.close();
     entered = false;
-    if (store.get().liveMode === "iframe") setLoading(true);
+    setLoading(loadsSite());
   });
-  // Site notes are about the real site; the card has nothing to load.
-  onChange(store, (s) => s.liveMode, closeSiteNote);
-  if (store.get().liveMode === "iframe") setLoading(true);
+  // The first-visit tip and site help both talk about what was on the face before.
+  onChange(store, shownMode, () => {
+    note.close();
+    if (!loadsSite()) setLoading(false);
+  });
+  if (loadsSite()) setLoading(true);
   return () => {
-    if (note.kind !== "link") note.close();
-    if (store.get().liveMode !== "iframe") return;
+    note.close();
+    if (!loadsSite()) return;
     entered = true;
     setLoading(true);
   };

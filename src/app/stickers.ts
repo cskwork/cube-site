@@ -19,16 +19,29 @@ export function newStickerId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-/** A sticker near the middle of the face, slightly turned so a handful looks hand-placed. */
-export function scatterSticker(glyph: string, random: () => number = Math.random): FaceSticker {
-  return {
-    id: newStickerId(),
-    glyph,
-    u: 0.5 + (random() - 0.5) * 0.4,
-    v: 0.5 + (random() - 0.5) * 0.4,
-    scale: 0.9 + random() * 0.5,
-    rotation: Math.round((random() - 0.5) * 24)
-  };
+/** Tries before a new sticker may cover words after all. */
+const PLACE_TRIES = 40;
+
+/**
+ * A sticker near the middle of the face, slightly turned so a handful looks
+ * hand-placed. It looks further out when words are in the way.
+ */
+export function scatterSticker(
+  glyph: string,
+  words: readonly { x: number; y: number; w: number; h: number }[] = [],
+  random: () => number = Math.random
+): FaceSticker {
+  const scale = 0.9 + random() * 0.5;
+  const reach = (STICKER_UNIT * scale) / 2;
+  let u = 0.5;
+  let v = 0.5;
+  for (let i = 0; i < PLACE_TRIES; i++) {
+    const spread = 0.4 + (i / PLACE_TRIES) * 0.4;
+    u = 0.5 + (random() - 0.5) * spread;
+    v = 0.5 + (random() - 0.5) * spread;
+    if (!words.some((b) => u + reach > b.x && u - reach < b.x + b.w && v + reach > b.y && v - reach < b.y + b.h)) break;
+  }
+  return { id: newStickerId(), glyph, u, v, scale, rotation: Math.round((random() - 0.5) * 24) };
 }
 
 export function isFaceFull(face: FaceState): boolean {

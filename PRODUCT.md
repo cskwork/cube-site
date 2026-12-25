@@ -26,7 +26,7 @@ A live site you can click, scroll and type into, wrapped as a decoratable 3D obj
 ## Operating Context
 
 - Pure static site: Vite + TypeScript + Three.js, no backend, no accounts. State lives in `localStorage` (current cube and 보관함) and the URL hash.
-- The live face is a 2D `<iframe>` overlaid on the WebGL face while that face points at the camera. Sites that send `X-Frame-Options: DENY` or `frame-ancestors` load blank; the "스타일 카드" (style card) mode covers that case.
+- The live face is a 2D `<iframe>` overlaid on the WebGL face while that face points at the camera. Sites that send `X-Frame-Options: DENY` or `frame-ancestors` load blank; the card (카드) covers that case, by itself for the sites listed in `src/app/sites.ts`.
 - Deployed to Vercel (`html-in-canvas-edu-app.vercel.app`) and GitHub Pages from `cskwork/cube-site`.
 
 ## Capabilities and Constraints
@@ -53,7 +53,8 @@ A live site you can click, scroll and type into, wrapped as a decoratable 3D obj
 2. The site inside must stay fully usable: clicks, scrolls and typing work on the live face.
 3. Nothing a visitor makes should be lost by accident. Decorations persist, destructive actions can be undone, and a received link never replaces the visitor's own cube without keeping it.
 4. Be honest about browser capability: gate features, explain why, never fake them.
-5. Everything is reachable without a mouse drag: keyboard and touch have equal paths.
+5. A cube opens as its maker left it: decoration first, the live site one press away.
+6. Everything is reachable without a mouse drag: keyboard and touch have equal paths.
 
 ## Accessibility & Inclusion
 

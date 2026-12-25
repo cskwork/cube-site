@@ -1,6 +1,7 @@
 /** 꾸미기: theme, which face, stickers, colours. */
 
 import type { Selection } from "../app/selection";
+import { shownMode } from "../app/sites";
 import {
   applyPreset, FACE_LABELS_KO, LIMITS, PRESETS, updateFace,
   type AppState, type FaceId, type FaceSticker, type PresetId, type Store
@@ -35,7 +36,7 @@ export function decoPanelKey(s: AppState, selectedId: string | null): string {
   const face = s.faces[s.selectedFace];
   const chosen = face.stickers.find((st) => st.id === selectedId);
   return JSON.stringify([
-    s.preset, s.hue, s.glow, s.radius, s.accent, s.selectedFace, s.liveFace, face.baseColor,
+    s.preset, s.hue, s.glow, s.radius, s.accent, s.selectedFace, s.liveFace, shownMode(s), face.baseColor,
     face.stickers.map((st) => [st.id, st.glyph]), selectedId, chosen?.scale, chosen?.rotation
   ]);
 }
@@ -83,7 +84,8 @@ function faceSelect(store: Store, s: AppState, showFace: DecoDeps["showFace"]): 
 
 function liveFaceRow(store: Store, s: AppState): HTMLElement {
   if (s.selectedFace === s.liveFace) {
-    return el("p", { class: "hint" }, ["사이트가 있는 면이에요. 여기에 꾸민 건 네컷과 큐브 보기에서 보여요."]);
+    if (shownMode(s) === "card") return el("p", { class: "hint" }, ["사이트 카드가 있는 면이에요. 카드 위에도 꾸밀 수 있어요."]);
+    return el("p", { class: "hint" }, ["사이트가 있는 면이에요. 여기를 꾸미면 큐브를 열 때 꾸민 모습이 먼저 보여요."]);
   }
   const btn = el("button", { type: "button", class: "key key--ghost", "data-fk": "move-site" }, [
     icon("live", 18), el("span", {}, [`${FACE_LABELS_KO[s.selectedFace]}면으로 사이트 옮기기`])

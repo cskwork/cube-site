@@ -128,15 +128,15 @@ Light is the booth in daylight. Dark (`prefers-color-scheme: dark`) is the same 
 
 ## Typography
 
-- **Do Hyeon** (self-hosted through `@fontsource/do-hyeon`, unicode-range subsets) is Korean kiosk-signage lettering. Use it only for the wordmark, step numerals, the undo-depth counter, toast captions, and the print strip. Never use it for labels, buttons or body text.
+- **Do Hyeon** (self-hosted through `@fontsource/do-hyeon`, unicode-range subsets) is Korean kiosk-signage lettering. Use it only for the wordmark, step numerals, the undo-depth counter, toast captions, the print strip, and as the 간판 lettering a visitor picks for a face. Never use it for labels, buttons or body text.
 - The **UI stack** (Pretendard if installed, then Apple SD Gothic Neo / Noto Sans KR / system) sets everything else. Labels are 13px/700, group titles 15px/800, body 14px/1.6.
 - The type scale is fixed in rem (Operate), with no fluid headings.
 
 ## Layout
 
-- **Desktop (>960px):** a two-column grid, `minmax(0,1fr) clamp(340px, 30vw, 420px)`, 20px gutters, full viewport height, with no page scroll. The stage rows are address strip / viewfinder / key row. The key row holds the view keys and the mode segment, and swaps to the sticker keys while a sticker is selected.
+- **Desktop (>960px):** a two-column grid, `minmax(0,1fr) clamp(340px, 30vw, 420px)`, 20px gutters, full viewport height, with no page scroll. The stage rows are address strip / viewfinder / key row. The key row holds one segment (큐브 / 사이트 / 카드), and swaps to the sticker keys while a sticker is selected.
 - **≤960px:** the stage sticks to the top (`min(58svh, 600px)`, min 380px). The control screen scrolls under it as a bottom sheet with a sticky footer. Turn keys move to the lower corners on phones. Everything in the panel carries a scroll margin, so a control reached by keyboard stops between the stage and the footer. On screens under about 600px high the gap is smaller than some controls, such as a 보관함 picture, so an edge can still be covered.
-- **≤560px:** key labels collapse to icons (every one keeps an `aria-label`). A mode the browser cannot run is hidden. The status chip is dropped below 1320px; its link is also in the 공유 help.
+- **≤560px:** key labels collapse to icons (every one keeps an `aria-label`). The 큐브 / 사이트 / 카드 segment keeps its words.
 - The rhythm is 4pt-based (4, 8, 12, 16, 20, 28). Groups inside a step are 28px apart, and a group title sits 12px above its controls.
 
 ## Elevation & Depth
@@ -153,15 +153,18 @@ Radii grow with the object's size: fields 10–12px, keys 14px, cards and the pr
 ## Components
 
 - **Key** (`.key`): 44px minimum, 2px ink outline, key lip. Variants: `--lemon` (primary), `--ink` (the address 띄우기 key; it turns lemon at night), `--ghost` (reset), `--icon` (44×44), `--small`.
-- **Address strip:** a white field with an ink outline and a cobalt live-site glyph, followed by 띄우기. Errors appear in a white caption chip below it, in danger red.
-- **Mode segment:** sits on `kiosk-deep`. The selected option is white with an ink outline and a lemon notch. The gated HTML-in-Canvas option is dashed.
+- **Address strip:** a white field with an ink outline and a cobalt live-site glyph, followed by 띄우기. In use it shows a clear key and a white sheet of suggested sites. The sheet and the error caption (white, danger-red outline) lie over the viewfinder, so the cube never jumps.
+- **Look segment:** sits on `kiosk-deep`, icon and word on every option. The selected option is white with an ink outline and a lemon notch.
+- **Received strip:** a cobalt-soft row with an ink outline above the step tabs, with one ink key. It never covers the cube and stays while a received cube is around.
+- **Site card:** a white window with an ink outline: a colour field with one line drawing from the icon set, then the site's name, its host and an ink open key: the word 열기 when the site opens in the cube, an arrow when it opens a new tab. No logos. It is painted on the live face whenever the live page steps aside, with stickers on top. When the face has text, it shrinks to a plate above or below the text and never lies under it.
+- **Lettering keys:** five keys, each named in its own lettering (고딕, 명조, 타자기, 간판, 손글씨).
 - **Step rail:** four equal tabs, number over label; the fourth is the shelf, with an icon and a count. The selected tab has a white cap, an ink outline, a cobalt filled numeral, and a lemon notch below it. Arrow keys move between tabs.
 - **Face pills:** six labels (오른/왼/윗/밑/앞/뒤). The live face carries the authored browser-window icon.
 - **Sticker keys:** seven icon keys on the cobalt body. The selected sticker has an ink and lemon outline on the cube and the cobalt selection ring on its chip in the panel.
 - **Turn keys:** 44px white keys on the left and right edge of the viewfinder.
-- **Note:** one white card with an ink outline at the foot of the viewfinder, for the first-visit tip, a received link and site help. Only one shows at a time, and it always has a close key.
+- **Note:** one white card with an ink outline at the foot of the viewfinder, for the first-visit tip and site help. Only one shows at a time, and it always has a close key.
 - **Shelf card:** a still picture of the cube on the backdrop, name and date below, rename and remove as icon keys. The cube on the stage has the cobalt ring used for presets.
-- **Toast (telop caption):** a lemon pill at the bottom centre with a 2px ink outline and Do Hyeon text. It can carry one action (되돌리기).
+- **Toast (telop caption):** a lemon pill at the bottom centre (on small phones, at the top of the viewfinder, clear of the step tabs) with a 2px ink outline and Do Hyeon text. It can carry one action (되돌리기).
 - **Print tray:** a backdrop-coloured tray. Before the first print it shows the empty-strip illustration. A fresh print feeds in with the single authored motion (clip-path reveal and a 36px drop, 1.2s ease-out).
 - **Icons:** the authored set in `src/ui/icons.ts` (24px grid, 2px round stroke). Emoji appear only as sticker content.
 

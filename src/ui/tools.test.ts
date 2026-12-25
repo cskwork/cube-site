@@ -127,7 +127,7 @@ describe("ui/tools stickers and shelf", () => {
         }
       }
     }
-    expect([...kinds]).toEqual(expect.arrayContaining(["BUTTON", "INPUT", "SELECT"]));
+    expect([...kinds]).toEqual(expect.arrayContaining(["BUTTON", "INPUT", "A"]));
   });
 
   it("does not reuse a link that went stale on the share panel", () => {

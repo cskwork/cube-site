@@ -30,6 +30,8 @@ export interface ToolsOptions {
   print?: PrintDeps;
   /** Turns the cube to a face; absent when there is no stage. */
   showFace?: (face: FaceId) => void;
+  /** Shown above the tabs while a received cube is around. */
+  received?: HTMLElement;
 }
 
 type TabId = "deco" | "imprint" | "share" | "shelf";
@@ -41,7 +43,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "shelf", label: "보관함" }
 ];
 
-export function createTools(store: Store, opts: ToolsOptions = {}): { root: HTMLElement } {
+export function createTools(store: Store, opts: ToolsOptions = {}): { root: HTMLElement; openImprint: () => void } {
   const { history } = opts;
   const selection = opts.selection ?? new Selection();
   const stickers = opts.stickers ?? new StickerEditor(store, selection, history);
@@ -152,8 +154,9 @@ export function createTools(store: Store, opts: ToolsOptions = {}): { root: HTML
   const root = el("aside", { class: "tools-panel app-tools", "aria-label": "꾸미기 패널" }, [
     el("header", { class: "tools-brand" }, [
       el("h1", { class: "brand" }, ["Cube Site"]),
-      el("p", { class: "brand__sub" }, ["사이트를 띄우고, 꾸미고, 공유해요"])
+      el("p", { class: "brand__sub" }, ["좋아하는 사이트로 큐브를 꾸며요"])
     ]),
+    opts.received ?? null,
     el("div", { class: "tools-tabs", role: "tablist", "aria-label": "꾸미기 단계" }, tabBtns),
     body,
     el("div", { class: "tools-footer" }, [
@@ -173,7 +176,7 @@ export function createTools(store: Store, opts: ToolsOptions = {}): { root: HTML
   });
   shelf.subscribe(() => { syncCount(); refresh(); });
 
-  return { root };
+  return { root, openImprint: () => { if (activeTab !== "imprint") selectTab("imprint"); } };
 }
 
 function historyKeys(history: History): HTMLElement {
