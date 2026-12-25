@@ -2,6 +2,7 @@
 
 import type { AppState, FaceId } from "../app/state";
 import { FACE_SIZE, paintFace } from "../dice/facePainter";
+import { loadImprintFonts } from "../dice/imprintFonts";
 
 /** For a site on a side face: that face, and the one to its left as the cube is shown on the stage. */
 const LEFT_OF: Partial<Record<FaceId, FaceId>> = { 4: 1, 1: 5, 5: 0, 0: 4 };
@@ -18,9 +19,17 @@ export function drawCubeThumb(s: AppState): HTMLCanvasElement {
   const out = document.createElement("canvas");
   out.width = WIDTH;
   out.height = HEIGHT;
+  drawOn(out, s);
+  void loadImprintFonts(s).then((arrived) => { if (arrived) drawOn(out, s); });
+  return out;
+}
+
+function drawOn(out: HTMLCanvasElement, s: AppState): void {
   const ctx = out.getContext("2d");
   scratch ??= makeScratch();
-  if (!ctx || !scratch) return out;
+  if (!ctx || !scratch) return;
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
   const front: FaceId = LEFT_OF[s.liveFace] === undefined ? 4 : s.liveFace;
   const x = (WIDTH - FRONT + DEPTH_X) / 2;
@@ -36,7 +45,6 @@ export function drawCubeThumb(s: AppState): HTMLCanvasElement {
   draw(LEFT_OF[front] ?? 1, 0.12, DEPTH_X * k, DEPTH_Y * k, 0, FRONT * k, x - DEPTH_X, y - DEPTH_Y);
   draw(2, 0, FRONT * k, 0, DEPTH_X * k, DEPTH_Y * k, x - DEPTH_X, y - DEPTH_Y);
   draw(front, 0, FRONT * k, 0, 0, FRONT * k, x, y);
-  return out;
 }
 
 function makeScratch(): CanvasRenderingContext2D | null {

@@ -4,11 +4,11 @@ import { SLOW_SITE_MS, watchSiteLoading } from "./siteLoading";
 import { StageNote } from "./stageNote";
 
 const OFFLINE = "인터넷에 연결되어 있지 않아요.";
-const BLANK = "화면이 비어 보이나요?";
+const BLANK = "하얗거나 회색 화면만 보이나요?";
 const SLOW = "사이트가 아직 열리지 않았어요.";
 
 function setup() {
-  const store = new Store({ ...defaultState(), liveMode: "iframe" });
+  const store = new Store({ ...defaultState(), targetUrl: "https://unlisted.example/" });
   // Never attached to the page: the test decides when a load finishes.
   const iframe = document.createElement("iframe");
   const viewfinder = document.createElement("div");
@@ -65,14 +65,21 @@ describe("ui/siteLoading", () => {
     expect(text()).toBe(OFFLINE);
   });
 
-  it("keeps a received-link note and reports being offline in a toast", () => {
-    const { note, siteEntered, load, text } = setup();
-    note.show({ kind: "link", strong: "received" });
-    setOnline(false);
+  it("does not question a site that is known to open", () => {
+    const { store, siteEntered, load, text } = setup();
+    store.update((s) => ({ ...s, targetUrl: "https://www.melon.com/" }));
     siteEntered();
     load();
-    expect(text()).toBe("received");
-    expect(document.querySelector(".toast")?.textContent).toContain(OFFLINE);
+    expect(text()).toBeNull();
+  });
+
+  it("neither loads nor asks about a site that is known to refuse the cube", () => {
+    const { store, siteEntered, text, loading } = setup();
+    store.update((s) => ({ ...s, targetUrl: "https://www.youtube.com/" }));
+    siteEntered();
+    vi.advanceTimersByTime(SLOW_SITE_MS);
+    expect(loading()).toBe(false);
+    expect(text()).toBeNull();
   });
 
   it("drops the slow note once the site opens after all", () => {

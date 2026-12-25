@@ -14,7 +14,7 @@ import { defaultState, validate } from "../app/state";
 const HASH_PREFIX = "#cube=";
 
 interface ShortSticker { i: string; g: string; u: number; v: number; s: number; r: number }
-interface ShortImprint { t: string; c: string; g: number; s: number; f: string }
+interface ShortImprint { t: string; c: string; g: number; s: number; f: string; u?: number; v?: number }
 interface ShortFace { c: string; s: ShortSticker[]; i?: ShortImprint }
 interface ShortState {
   v: 1;
@@ -87,7 +87,10 @@ function toShort(s: AppState): ShortState {
               c: face.imprint.color,
               g: round(face.imprint.glow, 1000),
               s: round(face.imprint.size, 1),
-              f: face.imprint.fontFamily
+              f: face.imprint.fontFamily,
+              // JSON drops undefined, so text in the middle gives the same link as before.
+              u: face.imprint.u === undefined ? undefined : round(face.imprint.u, 1000),
+              v: face.imprint.v === undefined ? undefined : round(face.imprint.v, 1000)
             }
           }
         : {})
@@ -120,7 +123,9 @@ function fromShort(s: ShortState): AppState {
             color: face.i.c,
             glow: face.i.g,
             size: face.i.s,
-            fontFamily: face.i.f
+            fontFamily: face.i.f,
+            u: face.i.u,
+            v: face.i.v
           } as FaceImprint)
         : undefined
     }))
@@ -148,14 +153,11 @@ export function designKey(s: AppState): string {
   }));
 }
 
-export function writeToLocationHash(s: AppState): void {
+/** Edits replace the current history entry; `push` starts a new one that the back key can leave. */
+export function writeToLocationHash(s: AppState, entry: unknown = null, push = false): void {
   const h = stateToHash(s);
-  // Use replaceState so the share-hash doesn't pollute history on every paint.
-  if (history.replaceState) {
-    history.replaceState(null, "", h);
-  } else {
-    location.hash = h;
-  }
+  if (push) history.pushState(entry, "", h);
+  else history.replaceState(entry, "", h);
 }
 
 export function buildShareUrl(s: AppState): string {

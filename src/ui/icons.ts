@@ -46,6 +46,19 @@ const SHAPES = {
   ],
   close: [p("M6 6l12 12M18 6 6 18")],
   external: [p("M14 4h6v6"), p("M20 4 11 13"), p("M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5")],
+  play: [["rect", { x: "2.5", y: "5", width: "19", height: "14", rx: "4" }], p("m10 9 5 3-5 3z")],
+  comic: [["rect", { x: "3.5", y: "3", width: "17", height: "18", rx: "2" }], p("M3.5 10.5h17M11 3v7.5M14 10.5V21"), p("M6 17.5c1-2 3.5-2 4.5 0")],
+  photo: [["rect", { x: "3", y: "6.5", width: "18", height: "13", rx: "3" }], ["circle", { cx: "12", cy: "13", r: "3.6" }], p("m8 6.5 1.5-2.5h5L16 6.5")],
+  chat: [p("M4 5.5h16v11h-9L6.5 20v-3.5H4z"), p("M8 9.5h8M8 12.8h5")],
+  music: [["circle", { cx: "7", cy: "17.5", r: "2.8" }], ["circle", { cx: "17", cy: "15.5", r: "2.8" }], p("M9.8 17.5V6l10-2v11.5")],
+  search: [["circle", { cx: "10.5", cy: "10.5", r: "6.5" }], p("m20 20-4.8-4.8")],
+  shop: [p("M5 8h14l1 12H4z"), p("M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5")],
+  book: [p("M12 6.5C10 4.8 7 4.5 3.5 4.8v13.4c3.5-.3 6.5 0 8.5 1.7 2-1.7 5-2 8.5-1.7V4.8C17 4.5 14 4.8 12 6.5zM12 6.5v13.4")],
+  game: [["rect", { x: "2.5", y: "7", width: "19", height: "11", rx: "5.5" }], p("M8 10.5v4M6 12.5h4M15.5 11.5h.01M18 13.8h.01")],
+  paint: [p("M12 3.5a8.5 8.5 0 1 0 0 17c1.8 0 2-1.5 1.3-2.5-.8-1.2 0-2.5 1.5-2.5h2.2c2 0 3.5-1.5 3.5-3.5 0-4.7-3.8-8.5-8.5-8.5z"), p("M8 9h.01M12 7.2h.01M16 9h.01M7 13h.01")],
+  globe: [["circle", { cx: "12", cy: "12", r: "8.5" }], p("M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17")],
+  pin: [p("M12 21c-4-4.5-6.5-7.6-6.5-11a6.5 6.5 0 0 1 13 0c0 3.4-2.5 6.5-6.5 11z"), ["circle", { cx: "12", cy: "10", r: "2.3" }]],
+  code: [p("m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14")],
   trash: [p("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13")]
 } as const satisfies Record<string, readonly Shape[]>;
 
@@ -57,6 +70,19 @@ function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Readonly<Rec
   const node = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
   return node;
+}
+
+/** The same drawing for a canvas, on the 24px grid. */
+export function iconPath(name: IconName): Path2D {
+  const path = new Path2D();
+  for (const [tag, a] of SHAPES[name] as readonly Shape[]) {
+    if (tag === "path") path.addPath(new Path2D(a.d));
+    else if (tag === "circle") {
+      path.moveTo(+a.cx + +a.r, +a.cy);
+      path.arc(+a.cx, +a.cy, +a.r, 0, Math.PI * 2);
+    } else path.roundRect(+a.x, +a.y, +a.width, +a.height, +a.rx);
+  }
+  return path;
 }
 
 export function icon(name: IconName, size = 20): SVGSVGElement {

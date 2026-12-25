@@ -50,19 +50,6 @@
 /* Keys sitting on the cobalt body */
 .key-row .key { --key-bd: #0e1330; --key-bg: #ffffff; --key-ink: #0e1330; }
 .key-row .key:hover { --key-bg: #e3e7ff; }
-.key--view[aria-pressed="true"] { position: relative; }
-.key--view[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -8px;
-  width: 16px;
-  height: 6px;
-  margin-left: -8px;
-  border-radius: 3px;
-  background: var(--lemon);
-  box-shadow: 0 0 0 2px #0e1330;
-}
 @media (prefers-color-scheme: dark) {
   .viewfinder-bar .key--ink { --key-bg: var(--lemon); --key-ink: #0e1330; --key-bd: #0e1330; }
 }
@@ -98,28 +85,80 @@
 .address:focus-within { outline: 3px solid var(--lemon); outline-offset: 2px; }
 .address__input[aria-invalid="true"] { color: #c8243f; }
 .address .key { min-height: 44px; border-radius: 10px; }
-.address__open {
+.address__tool {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
+  border: 0;
   border-radius: 10px;
+  background: transparent;
   color: #464c6e;
 }
-.address__open:hover { background: #e3e7ff; color: #0e1330; }
+.address__tool:hover { background: #e3e7ff; color: #0e1330; }
+
+/* Everything under the strip lies over the viewfinder, so the cube never jumps. */
+.viewfinder-bar { position: relative; z-index: calc(var(--z-overlay) + 2); }
+.address-drop {
+  position: absolute;
+  inset: calc(100% + var(--s-2)) 0 auto;
+  display: grid;
+  gap: var(--s-2);
+  pointer-events: none;
+}
+.address-drop > * { pointer-events: auto; }
 .address__msg {
   width: fit-content;
-  margin-top: var(--s-2);
-  padding: 4px 10px;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid #c8243f;
   background: #ffffff;
   color: #c8243f;
   font-size: var(--t-14);
   font-weight: 700;
 }
 .address__msg:empty { display: none; }
+.site-menu {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 2px solid #0e1330;
+  border-radius: var(--r-card);
+  background: #ffffff;
+  color: #0e1330;
+  box-shadow: 0 18px 32px -18px rgba(6, 10, 70, 0.6);
+  animation: menu-in 180ms var(--ease-out);
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px); } }
+.site-menu__title { font-size: var(--t-14); font-weight: 700; color: #464c6e; }
+.site-menu__list { display: flex; flex-wrap: wrap; gap: 6px; }
+.site-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 6px;
+  border: 1.5px solid #d5d8e5;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0e1330;
+  font-size: var(--t-15);
+  font-weight: 700;
+  white-space: nowrap;
+  transition: border-color var(--m-fast), background-color var(--m-fast);
+}
+.site-chip:hover { border-color: #0e1330; background: #f3f4f9; }
+.site-chip__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #ffffff;
+}
+.site-chip__note { font-size: 0.8125rem; font-weight: 600; color: #5f6688; }
 
-/* Segmented mode switch on cobalt */
+/* What to look at: cube, site or card */
 .seg {
   display: flex;
   gap: 4px;
@@ -129,13 +168,18 @@
 }
 .seg__item {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 112px;
   min-height: 44px;
   padding: 0 var(--s-3);
   border: 2px solid transparent;
   border-radius: 10px;
   background: transparent;
   color: var(--on-kiosk);
-  font-size: var(--t-14);
+  font-size: var(--t-15);
   font-weight: 700;
   white-space: nowrap;
   transition: background-color var(--m-fast) var(--ease-out), color var(--m-fast);
@@ -160,21 +204,9 @@
   box-shadow: 0 0 0 2px #0e1330;
   clip-path: inset(-3px -3px 0 -3px);
 }
-.seg__item:disabled {
-  cursor: not-allowed;
-  color: var(--on-kiosk-2);
-  border: 2px dashed rgba(255, 255, 255, 0.35);
-}
-
-/* ================= View keys + status ================= */
+/* ================= View keys ================= */
 .key-row { min-height: 52px; display: grid; align-items: center; }
-.view-keys {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  min-width: 0;
-}
-.view-keys__group { display: flex; gap: var(--s-2); }
+.view-keys { display: flex; justify-content: center; min-width: 0; }
 .sticker-bar { display: flex; justify-content: center; gap: var(--s-2); }
 
 /* Turn keys on the edges of the viewfinder */
@@ -198,34 +230,6 @@
 .turn-key:active { transform: translateY(1px); box-shadow: none; }
 .turn-key--left { left: var(--s-3); }
 .turn-key--right { right: var(--s-3); }
-
-.status-chip {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-size: var(--t-14);
-  font-weight: 600;
-  color: var(--on-kiosk-2);
-  white-space: nowrap;
-}
-.status-chip a {
-  color: var(--on-kiosk);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 6px;
-}
-.status-chip__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--on-kiosk-2);
-}
-.status-chip.is-on .status-chip__dot { background: var(--lemon); box-shadow: none; }
 
 /* ================= Viewfinder overlays ================= */
 .vf-loading {
@@ -330,6 +334,24 @@
 }
 .brand__sub { font-size: var(--t-14); color: var(--ink-3); font-weight: 600; }
 
+/* A received cube: beside the cube, never on it */
+.received {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  margin: 0 var(--s-5) var(--s-3);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
+  border: 2px solid var(--outline);
+  border-radius: var(--r-key);
+  background: var(--cobalt-soft);
+}
+.received__icon { flex: none; color: var(--cobalt); }
+.received__text { flex: 1 1 120px; display: grid; font-size: var(--t-14); line-height: 1.4; color: var(--ink-2); }
+.received__text strong { font-size: var(--t-15); font-weight: 800; color: var(--ink); }
+.received__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.received .key { padding: 0 var(--s-3); }
+
 /* Step rail (tabs) */
 .tools-tabs {
   display: grid;
@@ -423,6 +445,7 @@
 .hint--count { font-weight: 600; }
 
 .row { display: flex; gap: var(--s-2); align-items: center; }
+.row--wrap { flex-wrap: wrap; }
 .row--space { justify-content: space-between; }
 
 /* Slider — a track with a white key-cap thumb */
@@ -557,6 +580,26 @@ input[type="color"].swatch::-moz-color-swatch { border: 0; border-radius: 6px; }
   box-shadow: var(--key-lip);
 }
 
+/* Lettering keys, each drawn in its own lettering */
+.font-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: var(--s-2); }
+.font-key {
+  min-height: 52px;
+  padding: 0 var(--s-2);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 1.1875rem;
+  white-space: nowrap;
+}
+.font-key:hover { border-color: var(--outline); }
+.font-key[aria-pressed="true"] { border-color: var(--outline); box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--cobalt); }
+.font-key[data-font="gothic"] { font-family: "Noto Sans KR", var(--f-ui); font-weight: 800; }
+.font-key[data-font="serif"] { font-family: "Nanum Myeongjo", serif; font-weight: 800; }
+.font-key[data-font="mono"] { font-family: "Nanum Gothic Coding", monospace; font-weight: 700; }
+.font-key[data-font="sign"] { font-family: "Do Hyeon", var(--f-ui); }
+.font-key[data-font="hand"] { font-family: "Gaegu", cursive; font-weight: 700; font-size: 1.4375rem; }
+
 /* Sticker tray */
 .sticker-tray {
   display: grid;
@@ -644,7 +687,7 @@ input[type="color"].swatch::-moz-color-swatch { border: 0; border-radius: 6px; }
 .start-failure .row { flex-wrap: wrap; }
 
 /* Inputs */
-.input, .select {
+.input {
   width: 100%;
   max-width: 220px;
   min-height: 48px;
@@ -655,8 +698,8 @@ input[type="color"].swatch::-moz-color-swatch { border: 0; border-radius: 6px; }
   color: var(--ink);
   font-size: var(--t-16);
 }
-.input:hover, .select:hover { border-color: var(--ink-3); }
-.input:focus-visible, .select:focus-visible { border-color: var(--cobalt); box-shadow: none; outline: 3px solid var(--cobalt); outline-offset: 2px; }
+.input:hover { border-color: var(--ink-3); }
+.input:focus-visible { border-color: var(--cobalt); box-shadow: none; outline: 3px solid var(--cobalt); outline-offset: 2px; }
 .input::placeholder { color: var(--ink-3); }
 
 .kbd {
@@ -781,7 +824,6 @@ input[type="color"].swatch::-moz-color-swatch { border: 0; border-radius: 6px; }
   /* An open note, and its way back to the own cube, stays readable: the caption moves to the top. */
   body:has(.note) .toast { top: 100px; bottom: auto; }
 }
-@media (max-width: 1320px) { .status-chip { display: none; } }
 /* The side panel is too narrow here for every footer label; the share key keeps its own. */
 @media (min-width: 961px) and (max-width: 1399px) {
   .tools-footer { padding-inline: var(--s-2); }
@@ -793,38 +835,36 @@ input[type="color"].swatch::-moz-color-swatch { border: 0; border-radius: 6px; }
   .preset:nth-child(n + 3) { grid-column: span 3; }
   .preset:last-child { grid-column: 1 / -1; }
 }
-@media (max-width: 1100px) {
-  .key--view { width: 44px; padding: 0; }
-  .key--view .key__label { display: none; }
-}
 @media (max-width: 960px) {
-  .view-keys { justify-content: space-between; }
-  .seg__item { padding: 0 var(--s-3); }
+  .seg { flex: 1; max-width: 480px; }
+  .seg__item { flex: 1; min-width: 0; }
   .turn-key { height: 52px; margin-top: -26px; }
   .turn-key--left { left: var(--s-2); }
   .turn-key--right { right: var(--s-2); }
   .note-slot { inset: auto var(--s-2) var(--s-2); }
   .tools-brand { padding: var(--s-4) var(--s-4) var(--s-2); }
   .brand { font-size: 1.625rem; }
+  .received { margin: 0 var(--s-4) var(--s-2); }
+  .tools-brand:has(+ .received:not([hidden])) .brand__sub { display: none; }
   .tools-tabs { padding: var(--s-2) var(--s-4) var(--s-4); }
   .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+/* No room between the step tabs and the footer here: the caption moves to the top of the viewfinder. */
+@media (max-width: 389px), (max-width: 960px) and (max-height: 760px) {
+  .toast { top: 80px; bottom: auto; }
 }
 /* Two cards across a wide sheet are taller than the gap between the stage and the footer. */
 @media (min-width: 561px) and (max-width: 960px) {
   .shelf-list { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 }
 @media (max-width: 560px) {
-  /* A key that cannot work on this browser is not worth a phone's width. */
-  .seg__item--gated { display: none; }
-  .seg { min-width: 0; }
-  .seg__item { flex: 1; padding: 0 6px; }
-  .seg__prefix { display: none; }
   .turn-key { top: auto; bottom: var(--s-2); height: 44px; margin: 0; }
   .note { font-size: var(--t-14); padding: 4px 4px 4px 12px; }
   .note__body { gap: 0 var(--s-3); padding-block: 4px; }
   .note img { display: none; }
   .tools-footer .key__label { display: none; }
   .tools-footer .key--ghost { width: 44px; padding: 0; }
+  .received__icon { display: none; }
 }
 @media (max-width: 380px) {
   .history-depth { display: none; }
@@ -832,10 +872,6 @@ input[type="color"].swatch::-moz-color-swatch { border: 0; border-radius: 6px; }
   .tools-footer .key--lemon { padding-inline: var(--s-3); }
   .sticker-bar { gap: 2px; }
   .sticker-bar .key { width: 40px; }
-  .view-keys { gap: var(--s-2); }
-  .view-keys__group { gap: 4px; }
-  .seg { padding: 2px; gap: 0; }
-  .seg__item { flex: 1 1 auto; min-width: 0; padding: 0 2px; font-size: 0.8125rem; }
 }
 
 /* Reduced motion: keep colour feedback, drop hover/press movement (base.css shortens transitions). */

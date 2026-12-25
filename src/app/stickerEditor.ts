@@ -3,6 +3,7 @@
  * and dragging on the cube all go through here, so they behave the same.
  */
 
+import { wordsOnFace } from "../dice/siteCardBox";
 import type { History } from "./history";
 import type { Selection } from "./selection";
 import { updateFace, type FaceId, type FaceSticker, type FaceState, type Store } from "./state";
@@ -30,7 +31,7 @@ export class StickerEditor {
     const s = this.store.get();
     const faceId = at?.faceId ?? s.selectedFace;
     if (isFaceFull(s.faces[faceId])) return false;
-    const sticker = { ...scatterSticker(glyph), ...(at ? { u: at.u, v: at.v } : {}) };
+    const sticker = { ...scatterSticker(glyph, wordsOnFace(s.faces[faceId], faceId === s.liveFace)), ...(at ? { u: at.u, v: at.v } : {}) };
     this.history?.checkpoint();
     this.store.update((st) => ({ ...updateFace(st, faceId, (f) => addSticker(f, sticker)), selectedFace: faceId }));
     this.selection.set(sticker.id);

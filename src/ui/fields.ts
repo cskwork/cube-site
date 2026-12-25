@@ -14,18 +14,20 @@ export interface SliderSpec {
   value: number;
   min: number;
   max: number;
-  unit: string;
+  unit?: string;
+  /** Wording of the value beside the label; the number and its unit when absent. */
+  format?: (v: number) => string;
   onInput: (v: number) => void;
 }
 
-export function sliderField({ label, value, min, max, unit, onInput }: SliderSpec): HTMLElement {
+export function sliderField({ label, value, min, max, unit = "", format = (v) => `${v}${unit}`, onInput }: SliderSpec): HTMLElement {
   const input = el("input", {
-    type: "range", class: "slider", min, max, step: 1, value, "aria-label": label, "aria-valuetext": `${value}${unit}`
+    type: "range", class: "slider", min, max, step: 1, value, "aria-label": label, "aria-valuetext": format(value)
   });
-  const out = el("span", { class: "readout" }, [`${value}${unit}`]);
+  const out = el("span", { class: "readout" }, [format(value)]);
   on(input, "input", () => {
-    out.textContent = `${input.value}${unit}`;
-    input.setAttribute("aria-valuetext", `${input.value}${unit}`);
+    out.textContent = format(Number(input.value));
+    input.setAttribute("aria-valuetext", out.textContent);
     onInput(Number(input.value));
   });
   return el("div", { class: "field" }, [

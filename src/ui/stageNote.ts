@@ -1,10 +1,9 @@
-/** One message card at the foot of the viewfinder: first-visit tip, received link, site help. */
+/** One message card at the foot of the viewfinder: first-visit tip, site help. */
 
 import { el, on } from "../util/dom";
 import { icon } from "./icons";
 
-/** What a note is about; decides which news may take its place. */
-export type NoteKind = "tip" | "link" | "site";
+export type NoteKind = "tip" | "site";
 
 export interface NoteContent {
   kind: NoteKind;

@@ -3,6 +3,7 @@
  * without this rule a new sticker or theme changes something out of sight.
  */
 
+import { siteHidesDecoration } from "./sites";
 import type { AppState, FaceId } from "./state";
 
 export type Reveal =
@@ -17,10 +18,12 @@ export type Reveal =
 const THEME_FIELDS = ["preset", "hue", "glow", "radius", "accent"] as const;
 
 export function revealAfter(prev: AppState, next: AppState): Reveal {
+  const changed = next.faces.flatMap((f, i) => (f !== prev.faces[i] ? [i as FaceId] : []));
   if (prev.targetUrl !== next.targetUrl || prev.liveMode !== next.liveMode || prev.liveFace !== next.liveFace) {
+    // Another cube came in (shelf, link, undo): its decoration first, as whoever made it saw it.
+    if (changed.length && siteHidesDecoration(next)) return { kind: "face", face: next.liveFace, always: true };
     return { kind: "site" };
   }
-  const changed = next.faces.flatMap((f, i) => (f !== prev.faces[i] ? [i as FaceId] : []));
   if (changed.length > 1 || THEME_FIELDS.some((k) => prev[k] !== next[k])) return { kind: "cube" };
   if (prev.selectedFace !== next.selectedFace) return { kind: "face", face: next.selectedFace, always: true };
   if (changed.length === 1) return { kind: "face", face: changed[0], always: false };

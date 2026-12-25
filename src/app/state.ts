@@ -20,7 +20,10 @@ export interface FaceImprint {
   color: string;
   glow: number;       // 0..1
   size: number;       // 12..96
-  fontFamily: string; // CSS font-family
+  fontFamily: string; // names a lettering, see dice/imprintFonts.ts
+  /** Middle of the text on the face, 0..1. Absent means the middle of the face. */
+  u?: number;
+  v?: number;
 }
 
 export interface FaceSticker {
@@ -360,6 +363,8 @@ function validateImprint(im: Partial<FaceImprint> | undefined | null, fallbackFo
     color: isHexColor(im.color) ? im.color : "#ffffff",
     glow: toNumber(im.glow, LIMITS.glow, 0.4),
     size: toNumber(im.size, LIMITS.imprintSize, 64),
-    fontFamily: toFontFamily(im.fontFamily, fallbackFont)
+    fontFamily: toFontFamily(im.fontFamily, fallbackFont),
+    ...(typeof im.u === "number" ? { u: toNumber(im.u, [0, 1], 0.5) } : {}),
+    ...(typeof im.v === "number" ? { v: toNumber(im.v, [0, 1], 0.5) } : {})
   };
 }

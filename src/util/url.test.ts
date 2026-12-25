@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hostOf, normalizeUrl, readableUrl } from "./url";
+import { hostOf, normalizeUrl, readableUrl, shortUrl } from "./url";
 
 describe("util/url normalizeUrl", () => {
   it("adds https to a bare host", () => {
@@ -30,5 +30,14 @@ describe("util/url normalizeUrl", () => {
   it("shows the bare host", () => {
     expect(hostOf("https://www.example.com/path")).toBe("example.com");
     expect(hostOf("not a url")).toBe("not a url");
+  });
+});
+
+describe("util/url shortUrl", () => {
+  it("drops what nobody types and still leads to the same place", () => {
+    expect(shortUrl("https://www.youtube.com/")).toBe("www.youtube.com");
+    expect(shortUrl("https://a.kr/b/")).toBe("a.kr/b/");
+    expect(shortUrl("http://a.kr/")).toBe("http://a.kr/");
+    expect(shortUrl("https://ko.wikipedia.org/wiki/%EB%A3%A8")).toBe("ko.wikipedia.org/wiki/루");
   });
 });

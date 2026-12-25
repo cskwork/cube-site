@@ -29,5 +29,5 @@ export function toast(message: string, kind: "ok" | "warn" = "ok", action?: Toas
   }
 
   document.body.appendChild(node);
-  toastTimer = window.setTimeout(() => node.remove(), action ? 6000 : 2600);
+  toastTimer = window.setTimeout(() => node.remove(), action ? 6000 : Math.max(2600, message.length * 120));
 }
