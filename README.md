@@ -57,7 +57,7 @@ npm run verify           # typecheck + test + build
 
 ## Testing
 
-`npm run verify` on 2026-12-25 (local): **22 files, 133 tests passed**, typecheck and build passed.
+CI on `main`, 2026-12-25: **24 files, 138 tests passed**, typecheck and build passed.
 
 | File | Covers |
 |---|---|
